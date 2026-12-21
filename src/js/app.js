@@ -2,13 +2,12 @@ if ('serviceWorker' in navigator) {
   const isLocalDev = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
 
   if (isLocalDev) {
-    // Limpia SW viejos en desarrollo para evitar respuestas en 0 B
     navigator.serviceWorker
       .getRegistrations()
       .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
       .catch(console.error);
   } else {
-    navigator.serviceWorker.register('./sw.js').catch(console.error);
+    navigator.serviceWorker.register('/public/sw.js', { scope: '/' }).catch(console.error);
   }
 }
 
