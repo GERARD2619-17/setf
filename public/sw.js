@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sim-etf-v4';
+const CACHE_NAME = 'sim-etf-v5';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
