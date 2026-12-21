@@ -2,7 +2,7 @@
   "name": "Simulador de ETF",
   "short_name": "Simulador ETF",
   "description": "PWA educativa de simulación de inversiones en ETF y tarjeta virtual.",
-  "start_url": "./index.html",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#090D20",
   "theme_color": "#090D20",

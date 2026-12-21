@@ -7,7 +7,7 @@ if ('serviceWorker' in navigator) {
       .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
       .catch(console.error);
   } else {
-    navigator.serviceWorker.register('/public/sw.js', { scope: '/' }).catch(console.error);
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
   }
 }
 
