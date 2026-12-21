@@ -1,5 +1,15 @@
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(console.error);
+  const isLocalDev = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+
+  if (isLocalDev) {
+    // Limpia SW viejos en desarrollo para evitar respuestas en 0 B
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+      .catch(console.error);
+  } else {
+    navigator.serviceWorker.register('./sw.js').catch(console.error);
+  }
 }
 
 const THEME_KEY = 'sim_etf_theme';
@@ -7,6 +17,7 @@ const DONUT_COLORS = ['#4F46E5', '#22D3EE', '#8B5CF6', '#10B981', '#F59E0B', '#E
 
 let portfolioTab = 'portfolio';
 let cachedOrders = [];
+let cachedTransfers = [];
 
 function applyTheme(theme) {
   const btnTheme = document.getElementById('btn-theme');
@@ -28,6 +39,7 @@ function activarVista(targetId) {
     view.classList.toggle('active', view.id === targetId);
   });
   if (targetId === 'view-portfolio') renderPortafolio(cachedOrders);
+  if (targetId === 'view-history') renderHistorial();
 }
 
 function renderWatchlist() {
@@ -155,6 +167,57 @@ async function simularPortafolio(portfolioId, montoTotal) {
   };
 }
 
+function renderHistorial() {
+  const ul = document.getElementById('lista-historial');
+  if (!ul) return;
+
+  const query = (document.getElementById('filter-search')?.value || '').trim().toUpperCase();
+  const tipoFiltro = document.getElementById('filter-type')?.value || 'ALL';
+
+  const ordenesItems = cachedOrders.map((o) => ({
+    tipo: o.tipo || 'compra_simulada',
+    etiqueta: o.tipo === 'compra_portafolio_simulada' ? `Portafolio (${o.portfolioId || 'modelo'})` : 'Compra simulada',
+    titulo: o.etf,
+    detalle: `${Number(o.shares || 0).toFixed(4)} acc. @ $${Number(o.precioUnitario || 0).toFixed(2)}`,
+    monto: Number(o.monto || 0),
+    fecha: o.fecha || '',
+  }));
+
+  const transferItems = cachedTransfers.map((t) => ({
+    tipo: 'transferencia',
+    etiqueta: `Transferencia (${t.estado || 'en_proceso'})`,
+    titulo: t.referenciaSimulada || 'SIM-TRANSFER',
+    detalle: `Comisión red: $${Number(t.comisionRed || 0).toLocaleString()}`,
+    monto: Number(t.montoNeto || 0),
+    fecha: t.fecha || '',
+  }));
+
+  const combinados = [...ordenesItems, ...transferItems]
+    .filter((item) => tipoFiltro === 'ALL' || item.tipo === tipoFiltro)
+    .filter((item) => !query || item.titulo.toUpperCase().includes(query) || item.etiqueta.toUpperCase().includes(query))
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+
+  if (!combinados.length) {
+    ul.innerHTML = '<li class="muted">No hay operaciones que coincidan con el filtro.</li>';
+    return;
+  }
+
+  ul.innerHTML = combinados
+    .map((item) => {
+      const fechaTexto = item.fecha ? new Date(item.fecha).toLocaleString('es-SV') : 'Sin fecha';
+      return `
+        <li>
+          <div>
+            <strong>${item.titulo}</strong> — <span class="muted">${item.etiqueta}</span>
+            <span class="history-meta">${item.detalle} · ${fechaTexto}</span>
+          </div>
+          <strong>$${item.monto.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</strong>
+        </li>
+      `;
+    })
+    .join('');
+}
+
 function buildPositions(ordenes = []) {
   return ordenes.reduce((acc, o) => {
     const ticker = o.etf;
@@ -242,35 +305,39 @@ async function cargarListas() {
 
   const tx1 = db.transaction('ordenes_simuladas', 'readonly');
   tx1.objectStore('ordenes_simuladas').getAll().onsuccess = (e) => {
-    const ordenes = e.target.result || [];
+    cachedOrders = e.target.result || [];
     const ul = document.getElementById('lista-ordenes');
     if (ul) {
       ul.innerHTML =
-        ordenes
+        cachedOrders
           .slice()
           .reverse()
+          .slice(0, 5)
           .map(
             (o) =>
               `<li><span><strong>${o.etf}</strong> — $${Number(o.monto).toFixed(2)} USD</span><span class="muted">Simulado</span></li>`
           )
           .join('') || '<li class="muted">Sin órdenes aún.</li>';
     }
-    renderPortafolio(ordenes);
+    renderPortafolio(cachedOrders);
+    renderHistorial();
   };
 
   const tx2 = db.transaction('transferencias_tarjeta', 'readonly');
   tx2.objectStore('transferencias_tarjeta').getAll().onsuccess = (e) => {
+    cachedTransfers = e.target.result || [];
     const ul = document.getElementById('lista-transferencias');
-    if (!ul) return;
-    const transfers = e.target.result || [];
-    ul.innerHTML = transfers
-      .slice()
-      .reverse()
-      .map(
-        (t) =>
-          `<li><span>${t.referenciaSimulada}: Neto $${Number(t.montoNeto).toLocaleString()} USD</span><span class="muted">${t.estado}</span></li>`
-      )
-      .join('');
+    if (ul) {
+      ul.innerHTML = cachedTransfers
+        .slice()
+        .reverse()
+        .map(
+          (t) =>
+            `<li><span>${t.referenciaSimulada}: Neto $${Number(t.montoNeto).toLocaleString()} USD</span><span class="muted">${t.estado}</span></li>`
+        )
+        .join('');
+    }
+    renderHistorial();
   };
 }
 
@@ -291,7 +358,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => activarVista(btn.dataset.jump));
   });
 
-  // Tabs Browse / Portfolios
   document.querySelectorAll('[data-discover-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.discoverTab;
@@ -305,7 +371,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Tabs Portfolio / Assets
   document.querySelectorAll('.seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       portfolioTab = btn.dataset.portfolioTab;
@@ -318,7 +383,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Buscador global
+  document.getElementById('filter-search')?.addEventListener('input', renderHistorial);
+  document.getElementById('filter-type')?.addEventListener('change', renderHistorial);
+
   document.getElementById('buscador-etf')?.addEventListener('input', (e) => {
     const q = e.target.value;
     renderBrowse(q);
@@ -328,7 +395,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Actualizar precios simulados
   document.getElementById('btn-refresh-prices')?.addEventListener('click', () => {
     tickMarketPrices(0.01);
     renderWatchlist();
@@ -336,7 +402,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPortafolio(cachedOrders);
   });
 
-  // Formulario de orden
   document.getElementById('form-orden')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const etf = document.getElementById('select-etf').value;
@@ -362,7 +427,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   });
 
-  // Simular envío a tarjeta
   document.getElementById('btn-simular-envio')?.addEventListener('click', async () => {
     if (typeof calcularDesgloseRetiro !== 'function') return;
     const desglose = calcularDesgloseRetiro(50_000_000.0);
@@ -380,7 +444,6 @@ document.addEventListener('DOMContentLoaded', () => {
     tx.oncomplete = () => cargarListas();
   });
 
-  // Render inicial
   renderWatchlist();
   renderBrowse();
   renderThematicPortfolios();

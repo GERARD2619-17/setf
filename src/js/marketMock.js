@@ -1,10 +1,10 @@
 const MARKET_BASE = {
-  SPY:  { name: 'SPDR S&P 500 ETF Trust',       price: 728.41, category: 'ETF',   color: '#111827' },
-  QQQ:  { name: 'Invesco QQQ Trust',            price: 679.26, category: 'ETF',   color: '#2563EB' },
-  VOO:  { name: 'Vanguard S&P 500 ETF',         price: 671.88, category: 'ETF',   color: '#DC2626' },
-  VTI:  { name: 'Vanguard Total Stock Market',  price: 285.00, category: 'ETF',   color: '#7C3AED' },
-  AAPL: { name: 'Apple Inc.',                   price: 338.60, category: 'Stock', color: '#374151' },
-  TSLA: { name: 'Tesla Inc.',                   price: 393.50, category: 'Stock', color: '#EF4444' },
+  SPY:  { name: 'SPDR S&P 500 ETF Trust',      price: 728.41, category: 'ETF',   color: '#111827' },
+  QQQ:  { name: 'Invesco QQQ Trust',           price: 679.26, category: 'ETF',   color: '#2563EB' },
+  VOO:  { name: 'Vanguard S&P 500 ETF',        price: 671.88, category: 'ETF',   color: '#DC2626' },
+  VTI:  { name: 'Vanguard Total Stock Market', price: 285.00, category: 'ETF',   color: '#7C3AED' },
+  AAPL: { name: 'Apple Inc.',                  price: 338.60, category: 'Stock', color: '#374151' },
+  TSLA: { name: 'Tesla Inc.',                  price: 393.50, category: 'Stock', color: '#EF4444' },
 };
 
 const MARKET_STATE = new Map(

@@ -6,7 +6,6 @@
   <title>Simulador de ETF — Estilo Dashboard</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="../src/assets/icon-192.png" />
-  <meta name="theme-color" content="#4F46E5" />
   <link rel="stylesheet" href="../src/styles/main.css" />
 </head>
 <body>
@@ -21,6 +20,7 @@
         <button type="button" data-target="view-search">Buscar</button>
         <button type="button" data-target="view-portfolio">Portafolio</button>
         <button type="button" data-target="view-orden">Órdenes</button>
+        <button type="button" data-target="view-history">Historial</button>
         <button type="button" data-target="view-tarjeta">Tarjeta y Envíos</button>
         <button type="button" data-target="view-more">Más</button>
       </nav>
@@ -28,7 +28,7 @@
 
     <div class="main-shell">
       <header class="topbar">
-        <input id="buscador-etf" type="search" class="search-input" placeholder="Buscar acción o ETF (VOO, QQQ, AAPL)..." />
+        <input id="buscador-etf" type="search" class="search-input" aria-label="Buscar acción o ETF" placeholder="Buscar acción o ETF (VOO, QQQ, AAPL)..." />
         <div class="topbar-actions">
           <span class="badge-sim">MODO SIMULACIÓN</span>
           <button id="btn-theme" type="button" class="btn-theme">Modo claro</button>
@@ -112,22 +112,42 @@
             <div class="card">
               <h2>Simulador de Orden</h2>
               <form id="form-orden">
-                <label>Activo (ETF / Acción)
-                  <select id="select-etf">
-                    <option value="SPY">SPY (SPDR S&amp;P 500)</option>
-                    <option value="VOO">VOO (Vanguard S&amp;P 500)</option>
-                    <option value="QQQ">QQQ (Nasdaq 100)</option>
-                    <option value="VTI">VTI (Total Market)</option>
-                    <option value="AAPL">AAPL (Apple Inc.)</option>
-                    <option value="TSLA">TSLA (Tesla Inc.)</option>
-                  </select>
-                </label>
-                <label>Monto (USD)
-                  <input type="number" id="input-monto" min="1" step="0.01" value="100.00" required />
-                </label>
+                <label for="select-etf">Activo (ETF / Acción)</label>
+                <select id="select-etf">
+                  <option value="SPY">SPY (SPDR S&amp;P 500)</option>
+                  <option value="VOO">VOO (Vanguard S&amp;P 500)</option>
+                  <option value="QQQ">QQQ (Nasdaq 100)</option>
+                  <option value="VTI">VTI (Total Market)</option>
+                  <option value="AAPL">AAPL (Apple Inc.)</option>
+                  <option value="TSLA">TSLA (Tesla Inc.)</option>
+                </select>
+
+                <label for="input-monto">Monto (USD)</label>
+                <input type="number" id="input-monto" min="1" step="0.01" value="100.00" required />
+
                 <button type="submit" class="btn-primary">Confirmar compra simulada</button>
               </form>
               <p id="orden-feedback" class="muted"></p>
+            </div>
+          </section>
+
+          <!-- HISTORIAL CON FILTROS -->
+          <section id="view-history" class="view">
+            <div class="card">
+              <h2>Historial de Operaciones</h2>
+              <p class="muted">Registro auditable de tus compras, portafolios modelo y transferencias simuladas.</p>
+
+              <div class="filter-bar">
+                <input type="text" id="filter-search" aria-label="Filtrar por ticker o referencia" placeholder="Filtrar por ticker o referencia (VOO, AAPL, SIM-)..." />
+                <select id="filter-type" aria-label="Filtrar por tipo de operación">
+                  <option value="ALL">Todos los tipos</option>
+                  <option value="compra_simulada">Compras individuales</option>
+                  <option value="compra_portafolio_simulada">Portafolios modelo</option>
+                  <option value="transferencia">Transferencias</option>
+                </select>
+              </div>
+
+              <ul id="lista-historial" class="list"></ul>
             </div>
           </section>
 
@@ -161,8 +181,8 @@
               <h2>Más opciones (Simulado)</h2>
               <ul class="list">
                 <li><strong>Account Settings</strong><span class="muted">Perfil de práctica</span></li>
-                <li><strong>History</strong><span class="muted">Próximo módulo con filtros</span></li>
                 <li><strong>Price Alerts</strong><span class="muted">Store alertas_precio listo</span></li>
+                <li><strong>Motor de Mercado</strong><span class="muted">100% local en IndexedDB</span></li>
               </ul>
             </div>
           </section>
@@ -173,9 +193,9 @@
           <div class="card">
             <div class="watchlist-header">
               <h3>Watchlists</h3>
-              <button type="button" class="btn-mini" id="btn-refresh-prices" title="Simular variación de mercado">↻</button>
+              <button type="button" class="btn-mini" id="btn-refresh-prices" aria-label="Simular variación de mercado" title="Simular variación de mercado">↻</button>
             </div>
-            <p class="muted" style="margin-top: 0;">Default · Precios simulados</p>
+            <p class="muted watchlist-subtitle">Default · Precios simulados</p>
             <ul id="watchlist-items" class="watchlist"></ul>
             <button type="button" class="btn-link" data-jump="view-search">Ver más</button>
           </div>
