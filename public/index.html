@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="./icons/icon.png" />
   <link rel="apple-touch-icon" href="./icons/icon.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./src/styles/main.css?v=11" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=12" />
 </head>
 <body>
   <div id="splash-screen" class="splash-screen" aria-label="Cargando SimETF">
@@ -186,6 +186,10 @@
                     </div>
                   </div>
                   <ul id="browse-assets-list" class="list clean-rows"></ul>
+                  <div class="active-volume-block">
+                    <div class="trending-header"><h3>Most Active by Volume</h3></div>
+                    <div id="active-volume-list" class="active-volume-list"></div>
+                  </div>
                 </div>
               </div>
 
@@ -255,11 +259,20 @@
                 <label for="select-etf">Activo (ETF / Acción)</label>
                 <select id="select-etf">
                   <option value="SPY">SPY (SPDR S&amp;P 500)</option>
+                  <option value="QQQ">QQQ (Invesco QQQ)</option>
                   <option value="VOO">VOO (Vanguard S&amp;P 500)</option>
-                  <option value="QQQ">QQQ (Nasdaq 100)</option>
-                  <option value="VTI">VTI (Total Market)</option>
                   <option value="AAPL">AAPL (Apple Inc.)</option>
                   <option value="TSLA">TSLA (Tesla Inc.)</option>
+                  <option value="VTI">VTI (Total Market)</option>
+                  <option value="BUYO">BUYO</option>
+                  <option value="KF">KF</option>
+                  <option value="NIVF">NIVF</option>
+                  <option value="HUBC">HUBC</option>
+                  <option value="FBLG">FBLG</option>
+                  <option value="AMOD">AMOD</option>
+                  <option value="OMI">OMI</option>
+                  <option value="NVDA">NVDA (NVIDIA Corp.)</option>
+                  <option value="MSFT">MSFT (Microsoft Corp.)</option>
                 </select>
 
                 <label for="input-monto">Monto (USD)</label>

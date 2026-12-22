@@ -239,6 +239,12 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
 .investor-card strong { display: block; }
 .investor-card small { color: var(--muted); }
 
+.active-volume-block { margin-top: 28px; }
+.active-volume-list { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 12px; overflow-x: auto; padding: 12px 0 4px; }
+.active-volume-card { min-width: 150px; min-height: 120px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 14px; }
+.active-volume-card strong { display: block; margin: 8px 0 6px; }
+.active-volume-card .volume-symbol { display: flex; align-items: center; gap: 8px; }
+
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding-bottom: 68px; }
   .sidebar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; padding: 6px 8px env(safe-area-inset-bottom, 6px); border-right: 0; border-top: 1px solid var(--border); flex-direction: row; align-items: center; }

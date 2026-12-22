@@ -1,19 +1,34 @@
 const MARKET_CATEGORIES = [
   { id: 'all', label: 'Todos', icon: '✦' },
   { id: 'ai', label: 'Artificial Intelligence', icon: '🤖' },
-  { id: 'energy', label: 'Energy & Water', icon: '💧' },
+  { id: 'ethereum', label: 'Ethereum Family', icon: '🐳' },
+  { id: 'altcoins', label: 'Altcoins', icon: '🪙' },
   { id: 'popular', label: 'Most popular', icon: '😎' },
   { id: 'dividends', label: 'Dividendos', icon: '👑' },
+  { id: 'technology', label: 'Technology', icon: '💻' },
+  { id: 'crypto', label: 'Crypto ETFs', icon: '💎' },
+  { id: 'pharma', label: 'Pharma', icon: '💊' },
+  { id: 'energy', label: 'Energy', icon: '🔋' },
+  { id: 'software', label: 'Software', icon: '🪟' },
   { id: 'nichos', label: 'Nichos', icon: '🧭' },
 ];
 
 const MARKET_ASSETS = [
-  { ticker: 'SPY', name: 'SPDR S&P 500 ETF', category: 'popular', currentPrice: 582.40, changeAbs: 3.15, changePct: 0.54, color: '#4f46e5' },
-  { ticker: 'VOO', name: 'Vanguard S&P 500 ETF', category: 'dividends', currentPrice: 534.80, changeAbs: 2.90, changePct: 0.55, color: '#2563eb' },
-  { ticker: 'QQQ', name: 'Invesco QQQ Trust', category: 'ai', currentPrice: 512.25, changeAbs: 5.40, changePct: 1.07, color: '#7c3aed' },
+  { ticker: 'SPY', name: 'SPDR S&P 500 ETF', category: 'popular', currentPrice: 731.35, changeAbs: 3.96, changePct: 0.54, color: '#111827' },
+  { ticker: 'QQQ', name: 'Invesco QQQ Trust', category: 'ai', currentPrice: 677.19, changeAbs: 0.48, changePct: 0.07, color: '#2563eb' },
+  { ticker: 'VOO', name: 'Vanguard S&P 500 ETF', category: 'dividends', currentPrice: 672.45, changeAbs: 3.79, changePct: 0.56, color: '#b91c1c' },
+  { ticker: 'AAPL', name: 'Apple Inc.', category: 'ai', currentPrice: 342.43, changeAbs: 4.67, changePct: 1.38, color: '#111827' },
+  { ticker: 'TSLA', name: 'Tesla Inc.', category: 'energy', currentPrice: 392.10, changeAbs: -1.22, changePct: -0.31, color: '#dc2626' },
   { ticker: 'VTI', name: 'Vanguard Total Stock Market', category: 'nichos', currentPrice: 289.10, changeAbs: 1.25, changePct: 0.43, color: '#059669' },
-  { ticker: 'AAPL', name: 'Apple Inc.', category: 'ai', currentPrice: 234.60, changeAbs: -1.10, changePct: -0.47, color: '#334155' },
-  { ticker: 'TSLA', name: 'Tesla Inc.', category: 'energy', currentPrice: 258.90, changeAbs: 6.80, changePct: 2.70, color: '#dc2626' },
+  { ticker: 'BUYO', name: 'BUYO', category: 'popular', currentPrice: 0.00, changeAbs: 0.00, changePct: 0.00, color: '#111827' },
+  { ticker: 'KF', name: 'KF', category: 'energy', currentPrice: 55.00, changeAbs: 2.21, changePct: 4.18, color: '#111827' },
+  { ticker: 'NIVF', name: 'NIVF', category: 'pharma', currentPrice: 0.0155, changeAbs: 0.00, changePct: -9.35, color: '#111827' },
+  { ticker: 'HUBC', name: 'HUBC', category: 'technology', currentPrice: 0.1084, changeAbs: -0.01, changePct: -10.56, color: '#111827' },
+  { ticker: 'FBLG', name: 'FBLG', category: 'crypto', currentPrice: 0.0402, changeAbs: 0.00, changePct: 2.81, color: '#111827' },
+  { ticker: 'AMOD', name: 'AMOD', category: 'technology', currentPrice: 0.0813, changeAbs: 0.02, changePct: 40.90, color: '#111827' },
+  { ticker: 'OMI', name: 'OMI', category: 'pharma', currentPrice: 0.121, changeAbs: -0.45, changePct: -79.00, color: '#111827' },
+  { ticker: 'NVDA', name: 'NVIDIA Corp.', category: 'ai', currentPrice: 174.50, changeAbs: 3.72, changePct: 2.18, color: '#16a34a' },
+  { ticker: 'MSFT', name: 'Microsoft Corp.', category: 'technology', currentPrice: 510.20, changeAbs: 2.40, changePct: 0.47, color: '#2563eb' },
 ];
 
 const THEMATIC_PORTFOLIOS = [

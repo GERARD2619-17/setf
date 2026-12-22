@@ -616,6 +616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tickMarketPrices(0.01);
     renderWatchlist();
     renderBrowse(getSearchQuery());
+    renderActiveVolume();
     renderPortafolio(cachedOrders);
   });
 
@@ -683,6 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderWatchlist();
   renderCategories();
   renderBrowse();
+  renderActiveVolume();
   renderThematicPortfolios();
   renderInvestorPortfolios();
 
@@ -698,3 +700,33 @@ document.addEventListener('DOMContentLoaded', () => {
   cargarListas().catch(console.error);
   hideSplashScreen();
 });
+
+function renderActiveVolume() {
+  const container = document.getElementById('active-volume-list');
+  if (!container || typeof getAllQuotes !== 'function') return;
+
+  const activeTickers = ['NIVF', 'HUBC', 'FBLG', 'AMOD', 'OMI'];
+  container.innerHTML = activeTickers
+    .map((ticker) => {
+      const item = getMarketQuote(ticker);
+      const isUp = item.changePct >= 0;
+      const sign = isUp ? '+' : '';
+      const changeLabel = item.changeAbs === 0 ? '$0.00' : `${sign}${item.changeAbs.toFixed(item.currentPrice < 1 ? 4 : 2)}`;
+      return `
+        <button type="button" class="active-volume-card" data-select-ticker="${item.ticker}">
+          <span class="volume-symbol"><span class="ticker-dot" style="background:${item.color}">${item.ticker.slice(0, 1)}</span><strong>${item.ticker}</strong></span>
+          <strong>$${item.currentPrice.toFixed(item.currentPrice < 1 ? 4 : 2)}</strong>
+          <span class="${isUp ? 'pct-up' : 'pct-down'}">${changeLabel} (${sign}${item.changePct.toFixed(2)}%)</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  container.querySelectorAll('[data-select-ticker]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const select = document.getElementById('select-etf');
+      if (select) select.value = card.dataset.selectTicker;
+      activarVista('view-orden');
+    });
+  });
+}
