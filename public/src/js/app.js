@@ -105,6 +105,19 @@ function setDiscoverTab(tab) {
   document.getElementById('discover-browse')?.classList.toggle('active', tab === 'browse');
 }
 
+function formatPriceText(price) {
+  if (typeof formatQuotePrice === 'function') return formatQuotePrice(price);
+  const num = Number(price || 0);
+  return num > 0 && num < 1 ? num.toFixed(4) : num.toFixed(2);
+}
+
+function refreshMarketUi() {
+  renderWatchlist();
+  renderBrowse(getSearchQuery());
+  renderActiveVolume();
+  renderPortafolio(cachedOrders);
+}
+
 function renderWatchlist() {
   const ul = document.getElementById('watchlist-items');
   const countEl = document.getElementById('watchlist-count');
@@ -118,6 +131,7 @@ function renderWatchlist() {
     .map((q) => {
       const isUp = q.changePct >= 0;
       const sign = isUp ? '+' : '';
+      const decimals = q.currentPrice > 0 && q.currentPrice < 1 ? 4 : 2;
       return `
         <li data-select-ticker="${q.ticker}">
           <div class="wl-left">
@@ -125,8 +139,8 @@ function renderWatchlist() {
             <strong>${q.ticker}</strong>
           </div>
           <div class="wl-right">
-            <strong>$${q.currentPrice.toFixed(2)}</strong>
-            <span class="${isUp ? 'pct-up' : 'pct-down'}">${sign}$${q.changeAbs.toFixed(2)} (${sign}${q.changePct.toFixed(2)}%)</span>
+            <strong>$${formatPriceText(q.currentPrice)}</strong>
+            <span class="${isUp ? 'pct-up' : 'pct-down'}">${sign}$${Math.abs(q.changeAbs).toFixed(decimals)} (${sign}${q.changePct.toFixed(2)}%)</span>
           </div>
         </li>
       `;
@@ -195,7 +209,7 @@ function renderBrowse(filterText = '') {
                 </div>
               </div>
               <div class="thematic-right">
-                <strong>$${item.currentPrice.toFixed(2)}</strong>
+                <strong>$${formatPriceText(item.currentPrice)}</strong>
                 <span class="${isUp ? 'pct-up' : 'pct-down'}">${sign}${item.changePct.toFixed(2)}%</span>
               </div>
             </li>
@@ -612,12 +626,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('buscador-etf')?.addEventListener('input', onSearchInput('buscador-etf', 'buscador-interno'));
   document.getElementById('buscador-interno')?.addEventListener('input', onSearchInput('buscador-interno', 'buscador-etf'));
 
-  document.getElementById('btn-refresh-prices')?.addEventListener('click', () => {
+  document.getElementById('btn-refresh-prices')?.addEventListener('click', async () => {
+    if (typeof syncMarketQuotesFromAdapter === 'function') {
+      const syncResult = await syncMarketQuotesFromAdapter();
+      if (syncResult.updated > 0) {
+        refreshMarketUi();
+        return;
+      }
+    }
     tickMarketPrices(0.01);
-    renderWatchlist();
-    renderBrowse(getSearchQuery());
-    renderActiveVolume();
-    renderPortafolio(cachedOrders);
+    refreshMarketUi();
   });
 
   const dialog = document.getElementById('modal-portfolio-sim');
@@ -694,6 +712,14 @@ document.addEventListener('DOMContentLoaded', () => {
   renderThematicPortfolios();
   renderInvestorPortfolios();
 
+  if (typeof syncMarketQuotesFromAdapter === 'function') {
+    syncMarketQuotesFromAdapter()
+      .then((syncResult) => {
+        if (syncResult.updated > 0) refreshMarketUi();
+      })
+      .catch(console.error);
+  }
+
   if (typeof registerEtfSimulatorCard === 'function') {
     registerEtfSimulatorCard()
       .then(() => {
@@ -707,21 +733,21 @@ document.addEventListener('DOMContentLoaded', () => {
   hideSplashScreen();
 });
 
-function renderActiveVolume() {
-  const container = document.getElementById('active-volume-list');
+function renderVolumeCards(containerId, tickers) {
+  const container = document.getElementById(containerId);
   if (!container || typeof getAllQuotes !== 'function') return;
 
-  const activeTickers = ['NIVF', 'HUBC', 'FBLG', 'AMOD', 'OMI'];
-  container.innerHTML = activeTickers
+  container.innerHTML = tickers
     .map((ticker) => {
       const item = getMarketQuote(ticker);
       const isUp = item.changePct >= 0;
       const sign = isUp ? '+' : '';
-      const changeLabel = item.changeAbs === 0 ? '$0.00' : `${sign}${item.changeAbs.toFixed(item.currentPrice < 1 ? 4 : 2)}`;
+      const decimals = item.currentPrice > 0 && item.currentPrice < 1 ? 4 : 2;
+      const changeLabel = item.changeAbs === 0 ? '$0.00' : `${sign}${Math.abs(item.changeAbs).toFixed(decimals)}`;
       return `
         <button type="button" class="active-volume-card" data-select-ticker="${item.ticker}">
           <span class="volume-symbol"><span class="ticker-dot" style="background:${item.color}">${item.ticker.slice(0, 1)}</span><strong>${item.ticker}</strong></span>
-          <strong>$${item.currentPrice.toFixed(item.currentPrice < 1 ? 4 : 2)}</strong>
+          <strong>$${formatPriceText(item.currentPrice)}</strong>
           <span class="${isUp ? 'pct-up' : 'pct-down'}">${changeLabel} (${sign}${item.changePct.toFixed(2)}%)</span>
         </button>
       `;
@@ -735,4 +761,9 @@ function renderActiveVolume() {
       activarVista('view-orden');
     });
   });
+}
+
+function renderActiveVolume() {
+  renderVolumeCards('active-volume-list', ['HUBC', 'NIVF', 'FBLG', 'SOXL', 'AMOD']);
+  renderVolumeCards('dollar-volume-list', ['NVDA', 'SOXL', 'SOXS', 'MU']);
 }

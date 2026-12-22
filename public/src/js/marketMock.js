@@ -22,12 +22,15 @@ const MARKET_ASSETS = [
   { ticker: 'VTI', name: 'Vanguard Total Stock Market', category: 'nichos', currentPrice: 289.10, changeAbs: 1.25, changePct: 0.43, color: '#059669' },
   { ticker: 'BUYO', name: 'BUYO', category: 'popular', currentPrice: 0.00, changeAbs: 0.00, changePct: 0.00, color: '#111827' },
   { ticker: 'KF', name: 'KF', category: 'energy', currentPrice: 55.00, changeAbs: 2.21, changePct: 4.18, color: '#111827' },
-  { ticker: 'NIVF', name: 'NIVF', category: 'pharma', currentPrice: 0.0155, changeAbs: 0.00, changePct: -9.35, color: '#111827' },
+  { ticker: 'NIVF', name: 'NIVF', category: 'pharma', currentPrice: 0.0155, changeAbs: -0.00, changePct: -9.35, color: '#111827' },
   { ticker: 'HUBC', name: 'HUBC', category: 'technology', currentPrice: 0.1084, changeAbs: -0.01, changePct: -10.56, color: '#111827' },
   { ticker: 'FBLG', name: 'FBLG', category: 'crypto', currentPrice: 0.0402, changeAbs: 0.00, changePct: 2.81, color: '#111827' },
   { ticker: 'AMOD', name: 'AMOD', category: 'technology', currentPrice: 0.0813, changeAbs: 0.02, changePct: 40.90, color: '#111827' },
   { ticker: 'OMI', name: 'OMI', category: 'pharma', currentPrice: 0.121, changeAbs: -0.45, changePct: -79.00, color: '#111827' },
-  { ticker: 'NVDA', name: 'NVIDIA Corp.', category: 'ai', currentPrice: 174.50, changeAbs: 3.72, changePct: 2.18, color: '#16a34a' },
+  { ticker: 'NVDA', name: 'NVIDIA Corp.', category: 'ai', currentPrice: 141.00, changeAbs: -0.22, changePct: -0.15, color: '#16a34a' },
+  { ticker: 'SOXL', name: 'Direxion Daily Semiconductor Bull 3X', category: 'technology', currentPrice: 43.04, changeAbs: -2.22, changePct: -4.90, color: '#2563eb' },
+  { ticker: 'SOXS', name: 'Direxion Daily Semiconductor Bear 3X', category: 'technology', currentPrice: 34.10, changeAbs: 1.63, changePct: 5.02, color: '#0284c7' },
+  { ticker: 'MU', name: 'Micron Technology Inc.', category: 'technology', currentPrice: 794.94, changeAbs: -11.42, changePct: -1.41, color: '#1d4ed8' },
   { ticker: 'MSFT', name: 'Microsoft Corp.', category: 'technology', currentPrice: 510.20, changeAbs: 2.40, changePct: 0.47, color: '#2563eb' },
 ];
 
@@ -134,12 +137,21 @@ const THEMATIC_PORTFOLIOS = [
   },
 ];
 
+// Endpoint serverless en Vercel conectado a Finnhub via FINNHUB_API_KEY.
+const LIVE_QUOTES_ENDPOINT = '/api/quotes';
+
 function getAllQuotes() {
   return MARKET_ASSETS;
 }
 
 function getMarketQuote(ticker) {
   return MARKET_ASSETS.find((a) => a.ticker === ticker) || MARKET_ASSETS[0];
+}
+
+function formatQuotePrice(price) {
+  const num = Number(price || 0);
+  if (num > 0 && num < 1) return num.toFixed(4);
+  return num.toFixed(2);
 }
 
 function tickMarketPrices(volatility = 0.01) {
@@ -153,6 +165,38 @@ function tickMarketPrices(volatility = 0.01) {
     asset.changeAbs = +(next - prev).toFixed(decimals);
     asset.changePct = +((asset.changeAbs / prev) * 100).toFixed(2);
   });
+}
+
+async function syncMarketQuotesFromAdapter(endpoint = LIVE_QUOTES_ENDPOINT) {
+  if (!endpoint || typeof fetch !== 'function') {
+    return { source: 'mock_fallback', updated: 0 };
+  }
+
+  try {
+    const tickers = MARKET_ASSETS.map((a) => a.ticker).join(',');
+    const res = await fetch(`${endpoint}?symbols=${encodeURIComponent(tickers)}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const data = await res.json();
+    const quotesMap = data?.quotes || {};
+    let updated = 0;
+
+    MARKET_ASSETS.forEach((asset) => {
+      const q = quotesMap[asset.ticker];
+      if (!q || typeof q.currentPrice !== 'number' || !Number.isFinite(q.currentPrice)) return;
+      asset.currentPrice = q.currentPrice;
+      if (typeof q.changeAbs === 'number' && Number.isFinite(q.changeAbs)) asset.changeAbs = q.changeAbs;
+      if (typeof q.changePct === 'number' && Number.isFinite(q.changePct)) asset.changePct = q.changePct;
+      updated += 1;
+    });
+
+    return { source: 'live_adapter', updated };
+  } catch (err) {
+    console.warn('Adaptador de cotizaciones no disponible; se mantiene MARKET_ASSETS:', err);
+    return { source: 'mock_fallback', updated: 0 };
+  }
 }
 
 function calcularDesgloseRetiro(montoBruto) {
