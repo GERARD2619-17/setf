@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="./icons/icon.png" />
   <link rel="apple-touch-icon" href="./icons/icon.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./src/styles/main.css?v=8" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=9" />
 </head>
 <body>
   <div id="splash-screen" class="splash-screen" aria-label="Cargando SimETF">
@@ -105,19 +105,55 @@
         <div class="primary-col">
           <!-- INICIO -->
           <section id="view-home" class="view active">
-            <div class="card hero">
-              <p class="eyebrow">Hola, Gerardo</p>
-              <h2 id="saldo-disponible">$50,000,000.00 USD</h2>
-              <p class="muted">Buying power simulado para práctica</p>
-              <div class="quick-actions">
-                <button type="button" class="btn-secondary" data-jump="view-tarjeta">Retirar</button>
-                <button type="button" class="btn-primary" data-jump="view-search">Explorar</button>
+            <div class="home-hero card">
+              <div class="home-hero-copy">
+                <h1>Comienza a invertir</h1>
+                <h2>Conoce cada comisión antes de confirmar</h2>
+                <p>Financia tu cuenta e invierte en tus acciones y ETFs favoritos.</p>
+              </div>
+              <div class="home-hero-art" aria-hidden="true">
+                <span class="art-leaf art-leaf-one"></span>
+                <span class="art-leaf art-leaf-two"></span>
+                <span class="art-pot"></span>
+                <span class="art-bar art-bar-one"></span>
+                <span class="art-bar art-bar-two"></span>
+              </div>
+              <button type="button" class="btn-primary home-fund-btn" data-jump="view-tarjeta">Financia tu cuenta</button>
+              <div class="buying-power-row">
+                <button type="button" class="buying-power-link" data-jump="view-portfolio">Poder de compra <span>›</span></button>
+                <strong id="saldo-disponible">$50,000,000.00</strong>
+              </div>
+              <div class="home-actions">
+                <button type="button" class="home-action" data-jump="view-tarjeta">
+                  <span class="home-action-icon">⇩</span>
+                  <span>Depositar</span>
+                </button>
+                <button type="button" class="home-action" data-jump="view-tarjeta">
+                  <span class="home-action-icon">⇧</span>
+                  <span>Retirar</span>
+                </button>
+                <button type="button" class="home-action" data-invest-action>
+                  <span class="home-action-icon">⌁</span>
+                  <span>Invertir</span>
+                </button>
               </div>
             </div>
 
-            <div class="card">
-              <h3>Órdenes simuladas recientes</h3>
-              <ul id="lista-ordenes" class="list"></ul>
+            <div class="home-discovery-grid">
+              <article class="home-info-card">
+                <div class="bank-illustration" aria-hidden="true">🏛️</div>
+                <div>
+                  <h3>Transfiere tu dinero hacia y desde EE.UU.</h3>
+                  <p>Deposita o retira directamente desde cuentas en EE.UU.</p>
+                </div>
+              </article>
+              <article class="home-info-card">
+                <div class="transfer-illustration" aria-hidden="true">◉</div>
+                <div>
+                  <h3>Transferencias locales</h3>
+                  <p>Descubre métodos de depósito simples y seguros.</p>
+                </div>
+              </article>
             </div>
           </section>
 
@@ -181,6 +217,17 @@
 
           <!-- PORTAFOLIO -->
           <section id="view-portfolio" class="view">
+            <article class="investor-spotlight card">
+              <div>
+                <p class="eyebrow">World-class strategies</p>
+                <h2>Great investor portfolios</h2>
+                <p class="muted">Explore model portfolios inspired by world-renowned investment philosophies.</p>
+              </div>
+              <button type="button" class="btn-primary" data-jump="view-search" data-open-portfolio-tab="portfolios">Discover portfolios</button>
+            </article>
+
+            <div id="investor-portfolio-grid" class="investor-portfolio-grid"></div>
+
             <div class="card">
               <div class="portfolio-header">
                 <div>

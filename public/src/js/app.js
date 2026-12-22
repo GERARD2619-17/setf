@@ -277,6 +277,42 @@ function renderThematicPortfolios() {
   });
 }
 
+function renderInvestorPortfolios() {
+  const grid = document.getElementById('investor-portfolio-grid');
+  if (!grid || typeof THEMATIC_PORTFOLIOS === 'undefined') return;
+
+  const investorNames = {
+    'buffett-core': 'Warren Buffett',
+    'bogle-three-fund': 'Jack Bogle',
+    'dalio-all-weather': 'Ray Dalio',
+    'growth-momentum': 'Peter Lynch',
+  };
+
+  grid.innerHTML = THEMATIC_PORTFOLIOS
+    .filter((p) => p.category === 'iconicos')
+    .slice(0, 4)
+    .map((p) => {
+      const isUp = p.returnPct >= 0;
+      return `
+        <button type="button" class="investor-card" data-open-portfolio="${p.id}">
+          <div class="investor-card-left">
+            <span class="investor-avatar">${p.icon}</span>
+            <div>
+              <strong>${p.name}</strong>
+              <small>${investorNames[p.id] || p.author}</small>
+            </div>
+          </div>
+          <strong class="${isUp ? 'pct-up' : 'pct-down'}">${isUp ? '+' : ''}${p.returnPct.toFixed(1)}%</strong>
+        </button>
+      `;
+    })
+    .join('');
+
+  grid.querySelectorAll('[data-open-portfolio]').forEach((btn) => {
+    btn.addEventListener('click', () => openPortfolioModal(btn.dataset.openPortfolio));
+  });
+}
+
 async function simularPortafolio(portfolioId, montoTotal) {
   const portfolio = THEMATIC_PORTFOLIOS.find((p) => p.id === portfolioId);
   if (!portfolio || !Number.isFinite(montoTotal) || montoTotal <= 0) return;
@@ -486,7 +522,7 @@ async function cargarListas() {
 
 document.addEventListener('DOMContentLoaded', () => {
   setupPwaInstall();
-  applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+  applyTheme(localStorage.getItem(THEME_KEY) || 'light');
 
   document.getElementById('btn-theme')?.addEventListener('click', () => {
     const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -504,6 +540,9 @@ document.addEventListener('DOMContentLoaded', () => {
         showAllPortfolios = true;
         setDiscoverTab('portfolios');
         renderThematicPortfolios();
+      }
+      if (btn.dataset.openPortfolioTab) {
+        setDiscoverTab(btn.dataset.openPortfolioTab);
       }
       activarVista(btn.dataset.jump);
     });
@@ -631,10 +670,16 @@ document.addEventListener('DOMContentLoaded', () => {
     tx.oncomplete = () => cargarListas();
   });
 
+  document.querySelector('[data-invest-action]')?.addEventListener('click', () => {
+    activarVista('view-search');
+    setDiscoverTab('browse');
+  });
+
   renderWatchlist();
   renderCategories();
   renderBrowse();
   renderThematicPortfolios();
+  renderInvestorPortfolios();
 
   if (typeof registerEtfSimulatorCard === 'function') {
     registerEtfSimulatorCard()
