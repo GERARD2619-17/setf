@@ -2,18 +2,79 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Simulador de ETF — Estilo Dashboard</title>
-  <link rel="icon" href="data:," />
-  <link rel="apple-touch-icon" href="data:," />
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/src/styles/main.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SimETF" />
+  <meta name="application-name" content="SimETF" />
+  <title>SimETF — Simulador de ETF</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 <body>
+  <!-- PANTALLA DE CARGA ANIMADA -->
+  <div id="splash-screen" class="splash-screen" aria-label="Cargando SimETF">
+    <div class="splash-card">
+      <svg class="splash-logo" viewBox="0 0 180 180" width="140" height="140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo animado de SimETF">
+        <defs>
+          <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fde68a" />
+            <stop offset="50%" stop-color="#f59e0b" />
+            <stop offset="100%" stop-color="#b45309" />
+          </linearGradient>
+          <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#34d399" />
+            <stop offset="100%" stop-color="#059669" />
+          </linearGradient>
+        </defs>
+
+        <!-- Marco -->
+        <rect x="14" y="14" width="152" height="152" rx="34" fill="#0f172a" stroke="url(#goldGrad)" stroke-width="2.5" />
+
+        <!-- Moneda base -->
+        <g class="anim-coin">
+          <circle cx="90" cy="142" r="14" fill="url(#goldGrad)" />
+          <circle cx="90" cy="142" r="9.5" fill="none" stroke="#fef3c7" stroke-width="1.8" />
+        </g>
+
+        <!-- Barras de señal / crecimiento -->
+        <g class="anim-bars">
+          <rect class="bar b1" x="108" y="68" width="9" height="16" rx="2.5" fill="url(#goldGrad)" />
+          <rect class="bar b2" x="121" y="58" width="9" height="26" rx="2.5" fill="url(#goldGrad)" />
+          <rect class="bar b3" x="134" y="46" width="9" height="38" rx="2.5" fill="url(#goldGrad)" />
+        </g>
+
+        <!-- Tallo -->
+        <path d="M90 128 L90 54" stroke="url(#goldGrad)" stroke-width="4" stroke-linecap="round" />
+
+        <!-- Hojas con balanceo -->
+        <g class="anim-leaf leaf-left">
+          <path d="M90 72 C72 68, 62 56, 62 46 C76 48, 86 58, 90 72 Z" fill="url(#goldGrad)" />
+          <path d="M90 88 C68 88, 52 78, 48 66 C66 66, 80 76, 90 88 Z" fill="url(#emeraldGrad)" />
+        </g>
+        <g class="anim-leaf leaf-right">
+          <path d="M90 56 C90 42, 98 32, 108 30 C106 44, 98 54, 90 56 Z" fill="url(#goldGrad)" />
+          <path d="M90 82 C104 78, 114 70, 118 60 C104 62, 94 70, 90 82 Z" fill="url(#emeraldGrad)" />
+        </g>
+
+        <!-- Infinito con pulso/flujo -->
+        <path class="infinity-base" d="M90 100 C74 82, 46 84, 46 104 C46 124, 74 126, 90 108 C106 90, 134 92, 134 112 C134 130, 106 130, 90 108 Z" fill="none" stroke="url(#goldGrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+        <path class="infinity-glow" d="M90 100 C74 82, 46 84, 46 104 C46 124, 74 126, 90 108 C106 90, 134 92, 134 112 C134 130, 106 130, 90 108 Z" fill="none" stroke="#fef08a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <p class="splash-title">SimETF</p>
+      <p class="splash-sub">Cargando mercado simulado...</p>
+    </div>
+  </div>
+
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark"></span>
+        <img src="./icons/icon.png" alt="SimETF" class="brand-icon" />
         <span>SimETF</span>
       </div>
       <nav class="side-nav" aria-label="Navegación principal">
@@ -31,10 +92,13 @@
       <header class="topbar">
         <input id="buscador-etf" type="search" class="search-input" aria-label="Buscar acción o ETF" placeholder="Buscar acción o ETF (VOO, QQQ, AAPL)..." />
         <div class="topbar-actions">
+          <button id="btn-install-pwa" type="button" class="btn-primary btn-install" hidden>Instalar app</button>
           <span class="badge-sim">MODO SIMULACIÓN</span>
           <button id="btn-theme" type="button" class="btn-theme">Modo claro</button>
         </div>
       </header>
+
+      <p id="pwa-install-hint" class="pwa-hint" hidden></p>
 
       <main id="app" class="content-grid">
         <div class="primary-col">
@@ -75,8 +139,17 @@
                   </span>
                 </button>
 
-                <h3 class="section-subtitle">Thematic portfolios</h3>
+                <div class="portfolio-toolbar">
+                  <h3 class="section-subtitle">Thematic portfolios</h3>
+                  <div class="chip-filters" role="group" aria-label="Filtrar portafolios">
+                    <button type="button" class="btn-chip active" data-portfolio-filter="all">Todos</button>
+                    <button type="button" class="btn-chip" data-portfolio-filter="iconicos">Grandes inversores</button>
+                    <button type="button" class="btn-chip" data-portfolio-filter="nichos">Menos conocidos</button>
+                  </div>
+                </div>
+
                 <div id="thematic-list" class="thematic-list"></div>
+                <button type="button" class="btn-link" id="btn-toggle-all-portfolios">Ver más</button>
                 <p id="portfolio-sim-feedback" class="muted"></p>
               </div>
 
@@ -198,15 +271,15 @@
             </div>
             <p class="muted watchlist-subtitle">Default · Precios simulados</p>
             <ul id="watchlist-items" class="watchlist"></ul>
-            <button type="button" class="btn-link" data-jump="view-search">Ver más</button>
+            <button type="button" class="btn-link" data-jump="view-search" data-expand-portfolios="true">Ver más</button>
           </div>
         </aside>
       </main>
     </div>
   </div>
 
-  <script src="/src/js/marketMock.js"></script>
-  <script src="/src/js/db.js"></script>
-  <script src="/src/js/app.js"></script>
+  <script src="./src/js/marketMock.js"></script>
+  <script src="./src/js/db.js"></script>
+  <script src="./src/js/app.js"></script>
 </body>
 </html>
