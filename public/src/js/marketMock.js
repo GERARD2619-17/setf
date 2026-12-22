@@ -144,11 +144,13 @@ function getMarketQuote(ticker) {
 
 function tickMarketPrices(volatility = 0.01) {
   MARKET_ASSETS.forEach((asset) => {
+    if (asset.currentPrice <= 0) return;
     const deltaPct = (Math.random() * 2 - 1) * volatility;
     const prev = asset.currentPrice;
-    const next = Math.max(1, +(prev * (1 + deltaPct)).toFixed(2));
+    const decimals = prev < 1 ? 4 : 2;
+    const next = Math.max(prev < 1 ? 0.0001 : 1, +(prev * (1 + deltaPct)).toFixed(decimals));
     asset.currentPrice = next;
-    asset.changeAbs = +(next - prev).toFixed(2);
+    asset.changeAbs = +(next - prev).toFixed(decimals);
     asset.changePct = +((asset.changeAbs / prev) * 100).toFixed(2);
   });
 }

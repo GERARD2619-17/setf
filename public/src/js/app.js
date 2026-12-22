@@ -636,6 +636,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const etf = document.getElementById('select-etf').value;
     const monto = parseFloat(document.getElementById('input-monto').value);
     const quote = getMarketQuote(etf);
+    const fb = document.getElementById('orden-feedback');
+
+    if (!quote || quote.currentPrice <= 0) {
+      if (fb) fb.textContent = `No se puede simular compra de ${etf}: precio actual inválido ($0.00).`;
+      return;
+    }
+
     const shares = +(monto / quote.currentPrice).toFixed(6);
 
     const db = await openDB();
@@ -650,7 +657,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     tx.oncomplete = () => {
-      const fb = document.getElementById('orden-feedback');
       if (fb) fb.textContent = `Orden simulada registrada: $${monto.toFixed(2)} USD en ${etf} (${shares.toFixed(4)} acc.).`;
       cargarListas();
     };
