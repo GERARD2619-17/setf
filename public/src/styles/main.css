@@ -73,8 +73,26 @@ html, body {
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; padding: 4px 8px; }
 .brand-icon { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
 .side-nav { display: flex; flex-direction: column; gap: 6px; }
-.side-nav button { background: transparent; color: var(--muted); border: 0; border-radius: 10px; padding: 10px 12px; text-align: left; font-size: 0.92rem; font-weight: 500; cursor: pointer; }
+.side-nav button { 
+  background: transparent; 
+  color: var(--muted); 
+  border: 0; 
+  border-radius: 10px; 
+  padding: 10px 12px; 
+  text-align: left; 
+  font-size: 0.92rem; 
+  font-weight: 500; 
+  cursor: pointer; 
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .side-nav button.active, .side-nav button:hover { background: var(--surface-2); color: var(--text); }
+.side-nav button svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
 .main-shell { min-width: 0; display: flex; flex-direction: column; }
 
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; background: var(--surface); border-bottom: 1px solid var(--border); }
@@ -180,7 +198,8 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
   .sidebar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; padding: 6px 8px env(safe-area-inset-bottom, 6px); border-right: 0; border-top: 1px solid var(--border); flex-direction: row; align-items: center; }
   .brand { display: none; }
   .side-nav { flex-direction: row; overflow-x: auto; overflow-y: hidden; width: 100%; gap: 4px; }
-  .side-nav button { flex: 0 0 auto; white-space: nowrap; padding: 8px 10px; font-size: 0.8rem; text-align: center; }
+  .side-nav button { flex: 0 0 auto; flex-direction: column; justify-content: center; gap: 3px; white-space: nowrap; padding: 8px 10px; font-size: 0.8rem; text-align: center; }
+  .side-nav button svg { width: 18px; height: 18px; flex-basis: 18px; }
   .topbar { flex-wrap: wrap; padding: 12px; }
   .search-input { max-width: 100%; width: 100%; order: 2; }
   .topbar-actions { width: 100%; justify-content: space-between; order: 1; }
