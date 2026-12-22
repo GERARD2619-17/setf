@@ -89,8 +89,10 @@ function activarVista(targetId) {
   document.querySelectorAll('.view').forEach((view) => {
     view.classList.toggle('active', view.id === targetId);
   });
+  if (targetId === 'view-search') setDiscoverTab('browse');
   if (targetId === 'view-portfolio') renderPortafolio(cachedOrders);
   if (targetId === 'view-history') renderHistorial();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function setDiscoverTab(tab) {
@@ -670,9 +672,12 @@ document.addEventListener('DOMContentLoaded', () => {
     tx.oncomplete = () => cargarListas();
   });
 
-  document.querySelector('[data-invest-action]')?.addEventListener('click', () => {
-    activarVista('view-search');
-    setDiscoverTab('browse');
+  document.querySelectorAll('[data-invest-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      activarVista('view-search');
+      setDiscoverTab('browse');
+      document.getElementById('buscador-interno')?.focus();
+    });
   });
 
   renderWatchlist();
