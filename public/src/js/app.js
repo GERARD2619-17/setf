@@ -20,6 +20,9 @@ let cachedTransfers = [];
 let deferredInstallPrompt = null;
 let showAllPortfolios = false;
 let activePortfolioFilter = 'all';
+let activeCategory = 'all';
+let activeTrend = 'winners';
+let selectedPortfolioId = null;
 
 function isIosSafari() {
   const ua = navigator.userAgent || '';
@@ -90,12 +93,26 @@ function activarVista(targetId) {
   if (targetId === 'view-history') renderHistorial();
 }
 
+function setDiscoverTab(tab) {
+  document.querySelectorAll('[data-discover-tab]').forEach((b) => {
+    const active = b.dataset.discoverTab === tab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.getElementById('discover-portfolios')?.classList.toggle('active', tab === 'portfolios');
+  document.getElementById('discover-browse')?.classList.toggle('active', tab === 'browse');
+}
+
 function renderWatchlist() {
   const ul = document.getElementById('watchlist-items');
+  const countEl = document.getElementById('watchlist-count');
   if (!ul || typeof getAllQuotes !== 'function') return;
 
-  const quotes = getAllQuotes().slice(0, 5);
+  const quotes = getAllQuotes();
+  if (countEl) countEl.textContent = `${quotes.length} Assets`;
+
   ul.innerHTML = quotes
+    .slice(0, 5)
     .map((q) => {
       const isUp = q.changePct >= 0;
       const sign = isUp ? '+' : '';
@@ -123,14 +140,43 @@ function renderWatchlist() {
   });
 }
 
+function renderCategories() {
+  const wrap = document.getElementById('category-chips');
+  if (!wrap || typeof MARKET_CATEGORIES === 'undefined') return;
+
+  wrap.innerHTML = MARKET_CATEGORIES.map(
+    (cat) => `
+      <button type="button" class="category-chip ${activeCategory === cat.id ? 'active' : ''}" data-category="${cat.id}">
+        <span>${cat.icon}</span>
+        <span>${cat.label}</span>
+      </button>
+    `
+  ).join('');
+
+  wrap.querySelectorAll('[data-category]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeCategory = btn.dataset.category;
+      renderCategories();
+      renderBrowse(getSearchQuery());
+    });
+  });
+}
+
+function getSearchQuery() {
+  const topVal = document.getElementById('buscador-etf')?.value || '';
+  const innerVal = document.getElementById('buscador-interno')?.value || '';
+  return (innerVal || topVal).trim();
+}
+
 function renderBrowse(filterText = '') {
   const ul = document.getElementById('browse-assets-list');
   if (!ul || typeof getAllQuotes !== 'function') return;
 
   const q = filterText.trim().toUpperCase();
-  const items = getAllQuotes().filter(
-    (item) => !q || item.ticker.includes(q) || item.name.toUpperCase().includes(q)
-  );
+  const items = getAllQuotes()
+    .filter((item) => activeCategory === 'all' || item.category === activeCategory)
+    .filter((item) => !q || item.ticker.includes(q) || item.name.toUpperCase().includes(q))
+    .filter((item) => (activeTrend === 'winners' ? item.changePct >= 0 : item.changePct < 0));
 
   ul.innerHTML = items.length
     ? items
@@ -138,10 +184,13 @@ function renderBrowse(filterText = '') {
           const isUp = item.changePct >= 0;
           const sign = isUp ? '+' : '';
           return `
-            <li>
+            <li data-select-ticker="${item.ticker}">
               <div class="wl-left">
                 <span class="ticker-dot" style="background:${item.color}">${item.ticker}</span>
-                <div><strong>${item.ticker}</strong> <span class="muted">${item.name}</span></div>
+                <div>
+                  <strong>${item.ticker}</strong>
+                  <div class="muted">${item.name}</div>
+                </div>
               </div>
               <div class="thematic-right">
                 <strong>$${item.currentPrice.toFixed(2)}</strong>
@@ -152,6 +201,36 @@ function renderBrowse(filterText = '') {
         })
         .join('')
     : '<li class="muted">Sin activos coincidentes.</li>';
+
+  ul.querySelectorAll('[data-select-ticker]').forEach((li) => {
+    li.addEventListener('click', () => {
+      const select = document.getElementById('select-etf');
+      if (select) select.value = li.dataset.selectTicker;
+      activarVista('view-orden');
+    });
+  });
+}
+
+function openPortfolioModal(portfolioId) {
+  const portfolio = THEMATIC_PORTFOLIOS.find((p) => p.id === portfolioId);
+  const dialog = document.getElementById('modal-portfolio-sim');
+  if (!portfolio || !dialog) return;
+
+  selectedPortfolioId = portfolio.id;
+  const title = document.getElementById('modal-portfolio-title');
+  const desc = document.getElementById('modal-portfolio-desc');
+  const input = document.getElementById('input-portfolio-monto');
+
+  if (title) title.textContent = `${portfolio.icon} ${portfolio.name}`;
+  if (desc) {
+    const allocs = portfolio.allocations.map((a) => `${a.ticker} ${Math.round(a.weight * 100)}%`).join(' · ');
+    desc.textContent = `${portfolio.description || portfolio.author} (${allocs})`;
+  }
+  if (input) input.value = '1000';
+
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  }
 }
 
 function renderThematicPortfolios() {
@@ -171,7 +250,7 @@ function renderThematicPortfolios() {
       const tickersText = p.allocations.map((a) => `${a.ticker} ${Math.round(a.weight * 100)}%`).join(' · ');
       const tag = p.category === 'nichos' ? 'Nicho' : 'Clásico';
       return `
-        <div class="thematic-item">
+        <button type="button" class="thematic-item clickable" data-open-portfolio="${p.id}">
           <div class="thematic-left">
             <div class="thematic-icon">${p.icon}</div>
             <div>
@@ -181,9 +260,9 @@ function renderThematicPortfolios() {
           </div>
           <div class="thematic-right">
             <span class="${isUp ? 'pct-up' : 'pct-down'}">${sign}${p.returnPct.toFixed(2)}%</span>
-            <button type="button" class="btn-chip" data-buy-portfolio="${p.id}">Simular $100</button>
+            <span class="muted">Configurar ›</span>
           </div>
-        </div>
+        </button>
       `;
     })
     .join('');
@@ -193,14 +272,14 @@ function renderThematicPortfolios() {
     btnMore.textContent = showAllPortfolios ? 'Ver menos' : `Ver más (${filtered.length})`;
   }
 
-  container.querySelectorAll('[data-buy-portfolio]').forEach((btn) => {
-    btn.addEventListener('click', () => simularPortafolio(btn.dataset.buyPortfolio, 100));
+  container.querySelectorAll('[data-open-portfolio]').forEach((btn) => {
+    btn.addEventListener('click', () => openPortfolioModal(btn.dataset.openPortfolio));
   });
 }
 
 async function simularPortafolio(portfolioId, montoTotal) {
   const portfolio = THEMATIC_PORTFOLIOS.find((p) => p.id === portfolioId);
-  if (!portfolio) return;
+  if (!portfolio || !Number.isFinite(montoTotal) || montoTotal <= 0) return;
 
   const db = await openDB();
   const tx = db.transaction('ordenes_simuladas', 'readwrite');
@@ -224,7 +303,9 @@ async function simularPortafolio(portfolioId, montoTotal) {
 
   tx.oncomplete = () => {
     const fb = document.getElementById('portfolio-sim-feedback');
-    if (fb) fb.textContent = `Portafolio "${portfolio.name}" simulado ($${montoTotal.toFixed(2)} USD repartidos).`;
+    if (fb) {
+      fb.textContent = `Portafolio "${portfolio.name}" simulado ($${montoTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD repartidos).`;
+    }
     cargarListas();
   };
 }
@@ -421,22 +502,28 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       if (btn.dataset.expandPortfolios === 'true') {
         showAllPortfolios = true;
+        setDiscoverTab('portfolios');
         renderThematicPortfolios();
       }
       activarVista(btn.dataset.jump);
     });
   });
 
+  document.getElementById('btn-add-watchlist')?.addEventListener('click', () => {
+    activarVista('view-search');
+    setDiscoverTab('browse');
+    document.getElementById('buscador-interno')?.focus();
+  });
+
   document.querySelectorAll('[data-discover-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setDiscoverTab(btn.dataset.discoverTab));
+  });
+
+  document.querySelectorAll('[data-trend]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tab = btn.dataset.discoverTab;
-      document.querySelectorAll('[data-discover-tab]').forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-      document.getElementById('discover-portfolios')?.classList.toggle('active', tab === 'portfolios');
-      document.getElementById('discover-browse')?.classList.toggle('active', tab === 'browse');
+      activeTrend = btn.dataset.trend;
+      document.querySelectorAll('[data-trend]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderBrowse(getSearchQuery());
     });
   });
 
@@ -470,20 +557,36 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('filter-search')?.addEventListener('input', renderHistorial);
   document.getElementById('filter-type')?.addEventListener('change', renderHistorial);
 
-  document.getElementById('buscador-etf')?.addEventListener('input', (e) => {
-    const q = e.target.value;
-    renderBrowse(q);
-    if (q.trim()) {
+  const onSearchInput = (sourceId, mirrorId) => (e) => {
+    const val = e.target.value;
+    const mirror = document.getElementById(mirrorId);
+    if (mirror && mirror.value !== val) mirror.value = val;
+    renderBrowse(val);
+    if (val.trim()) {
       activarVista('view-search');
-      document.querySelector('[data-discover-tab="browse"]')?.click();
+      setDiscoverTab('browse');
     }
-  });
+  };
+
+  document.getElementById('buscador-etf')?.addEventListener('input', onSearchInput('buscador-etf', 'buscador-interno'));
+  document.getElementById('buscador-interno')?.addEventListener('input', onSearchInput('buscador-interno', 'buscador-etf'));
 
   document.getElementById('btn-refresh-prices')?.addEventListener('click', () => {
     tickMarketPrices(0.01);
     renderWatchlist();
-    renderBrowse(document.getElementById('buscador-etf')?.value || '');
+    renderBrowse(getSearchQuery());
     renderPortafolio(cachedOrders);
+  });
+
+  const dialog = document.getElementById('modal-portfolio-sim');
+  document.getElementById('btn-cancel-portfolio-sim')?.addEventListener('click', () => dialog?.close());
+  document.getElementById('form-portfolio-sim')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const monto = parseFloat(document.getElementById('input-portfolio-monto')?.value || '0');
+    if (selectedPortfolioId && monto > 0) {
+      await simularPortafolio(selectedPortfolioId, monto);
+    }
+    dialog?.close();
   });
 
   document.getElementById('form-orden')?.addEventListener('submit', async (e) => {
@@ -529,6 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   renderWatchlist();
+  renderCategories();
   renderBrowse();
   renderThematicPortfolios();
 
