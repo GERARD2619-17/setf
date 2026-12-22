@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sim-etf-v10';
+const CACHE_NAME = 'sim-etf-v11';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -9,7 +9,8 @@ const APP_SHELL = [
   '/src/styles/main.css',
   '/src/js/marketMock.js',
   '/src/js/db.js',
-  '/src/js/app.js'
+  '/src/js/app.js',
+  '/icons/icon.png'
 ];
 
 self.addEventListener('install', (event) => {
