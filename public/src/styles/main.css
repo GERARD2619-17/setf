@@ -89,9 +89,11 @@ html, body {
 }
 .side-nav button.active, .side-nav button:hover { background: var(--surface-2); color: var(--text); }
 .side-nav button svg {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
+  width: 16px !important;
+  height: 16px !important;
+  max-width: 16px !important;
+  max-height: 16px !important;
+  flex-basis: 16px !important;
 }
 .main-shell { min-width: 0; display: flex; flex-direction: column; }
 
