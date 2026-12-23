@@ -1,7 +1,9 @@
 const DB_NAME = 'fintech_sandbox_db';
-const DB_VERSION = 1;
-const SIM_CARD_ID = 'sim-card-4821';
-const INITIAL_SIMULATOR_BALANCE = 50_000_000;
+const DB_VERSION = 2;
+const SIM_ACCOUNT_ID = 'sim-buying-power';
+const DEFAULT_VAULT_CARD_ID = 'sim-card-4821';
+const INITIAL_VAULT_BALANCE = 50_000_000;
+const INITIAL_BUYING_POWER = 0;
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -17,6 +19,9 @@ function openDB() {
       if (!db.objectStoreNames.contains('virtual_cards')) {
         db.createObjectStore('virtual_cards', { keyPath: 'id' });
       }
+      if (!db.objectStoreNames.contains('cards')) {
+        db.createObjectStore('cards', { keyPath: 'id' });
+      }
       if (!db.objectStoreNames.contains('alertas_precio')) {
         db.createObjectStore('alertas_precio', { keyPath: 'id', autoIncrement: true });
       }
@@ -29,21 +34,60 @@ function openDB() {
 async function registerEtfSimulatorCard() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('virtual_cards', 'readwrite');
-    const store = tx.objectStore('virtual_cards');
-    const request = store.get(SIM_CARD_ID);
+    const tx = db.transaction(['virtual_cards', 'cards'], 'readwrite');
+    const accountStore = tx.objectStore('virtual_cards');
+    const cardsStore = tx.objectStore('cards');
     let account;
-    request.onsuccess = () => {
-      account = request.result || {
-        id: SIM_CARD_ID,
-        holder: 'Gerardo Zelaya',
-        last4: '4821',
-        balance: INITIAL_SIMULATOR_BALANCE,
-        currency: 'USD',
-        updatedAt: new Date().toISOString(),
-      };
-      if (!request.result) store.put(account);
+    let defaultCard;
+    let accountReady = false;
+    let cardReady = false;
+
+    const finishIfReady = () => {
+      if (accountReady && cardReady) {
+        accountStore.put(account);
+        cardsStore.put(defaultCard);
+      }
     };
+
+    accountStore.get(SIM_ACCOUNT_ID).onsuccess = (event) => {
+      if (event.target.result) {
+        account = event.target.result;
+      } else {
+        const legacyAccount = event.target.transaction.objectStore('virtual_cards');
+        legacyAccount.get(DEFAULT_VAULT_CARD_ID).onsuccess = (legacyEvent) => {
+          const legacy = legacyEvent.target.result;
+          account = {
+            id: SIM_ACCOUNT_ID,
+            buyingPower: Number(legacy?.buyingPower ?? legacy?.balance ?? INITIAL_BUYING_POWER),
+            currency: 'USD',
+            updatedAt: new Date().toISOString(),
+          };
+          if (legacy) accountStore.delete(DEFAULT_VAULT_CARD_ID);
+          accountReady = true;
+          finishIfReady();
+        };
+      }
+      if (event.target.result) {
+        accountReady = true;
+        finishIfReady();
+      }
+    };
+
+    cardsStore.get(DEFAULT_VAULT_CARD_ID).onsuccess = (event) => {
+      defaultCard = event.target.result || {
+        id: DEFAULT_VAULT_CARD_ID,
+        label: 'Tarjeta principal',
+        brand: 'Visa',
+        last4: '4821',
+        type: 'debit',
+        vaultBalance: INITIAL_VAULT_BALANCE,
+        balanceHidden: true,
+        createdAt: new Date().toISOString(),
+      };
+      cardReady = true;
+      finishIfReady();
+    };
+
     tx.oncomplete = () => resolve(account);
     tx.onerror = () => reject(tx.error);
   });
@@ -54,9 +98,71 @@ async function getSimulatorBalance() {
   return new Promise((resolve, reject) => {
     const request = db.transaction('virtual_cards', 'readonly')
       .objectStore('virtual_cards')
-      .get(SIM_CARD_ID);
-    request.onsuccess = () => resolve(Number(request.result?.balance ?? INITIAL_SIMULATOR_BALANCE));
+      .get(SIM_ACCOUNT_ID);
+    request.onsuccess = () => resolve(Number(request.result?.buyingPower ?? INITIAL_BUYING_POWER));
     request.onerror = () => reject(request.error);
+  });
+}
+
+async function getCardOptionsForFunding() {
+  const cards = await getVaultCards();
+  return cards.map(({ id, label, brand, last4, type }) => ({ id, label, brand, last4, type }));
+}
+
+async function getVaultCards() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('cards', 'readonly').objectStore('cards').getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function toggleVaultCardPrivacy(cardId) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('cards', 'readwrite');
+    const store = tx.objectStore('cards');
+    const request = store.get(cardId);
+    let updatedCard;
+    request.onsuccess = () => {
+      if (!request.result) {
+        tx.abort();
+        return;
+      }
+      updatedCard = { ...request.result, balanceHidden: !request.result.balanceHidden };
+      store.put(updatedCard);
+    };
+    tx.oncomplete = () => resolve(updatedCard);
+    tx.onabort = () => reject(tx.error || new Error('No se encontró la tarjeta.'));
+    tx.onerror = () => reject(tx.error || new Error('No se pudo actualizar la privacidad.'));
+  });
+}
+
+async function addVaultCard({ label, brand, last4, type = 'debit' }) {
+  const safeLabel = String(label || '').trim().slice(0, 40);
+  const safeBrand = String(brand || '').trim().slice(0, 20);
+  const safeLast4 = String(last4 || '').trim();
+  if (!safeLabel || !safeBrand || !/^\d{4}$/.test(safeLast4)) {
+    throw new Error('Ingresa un alias, marca y exactamente los últimos 4 dígitos simulados.');
+  }
+
+  const card = {
+    id: `sim-card-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    label: safeLabel,
+    brand: safeBrand,
+    last4: safeLast4,
+    type: type === 'credit' ? 'credit' : 'debit',
+    vaultBalance: 0,
+    balanceHidden: true,
+    createdAt: new Date().toISOString(),
+  };
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('cards', 'readwrite');
+    tx.objectStore('cards').add(card);
+    tx.oncomplete = () => resolve(card);
+    tx.onerror = () => reject(tx.error);
   });
 }
 
@@ -68,22 +174,34 @@ async function applyBalanceMovement(tipo, monto, desglose = {}) {
 
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(['virtual_cards', 'transferencias_tarjeta'], 'readwrite');
-    const cards = tx.objectStore('virtual_cards');
+    const tx = db.transaction(['virtual_cards', 'cards', 'transferencias_tarjeta'], 'readwrite');
+    const accounts = tx.objectStore('virtual_cards');
+    const vaultCards = tx.objectStore('cards');
     const transfers = tx.objectStore('transferencias_tarjeta');
     let result;
     let operationError;
+    let account;
+    let vaultCard;
+    let accountLoaded = false;
+    let cardLoaded = false;
+    const cardId = String(desglose.cardId || DEFAULT_VAULT_CARD_ID);
 
-    cards.get(SIM_CARD_ID).onsuccess = (event) => {
-      const current = event.target.result || {
-        id: SIM_CARD_ID,
-        holder: 'Gerardo Zelaya',
-        last4: '4821',
-        balance: INITIAL_SIMULATOR_BALANCE,
-        currency: 'USD',
-      };
-      const balance = Number(current.balance || 0);
-      if (tipo === 'retiro' && amount > balance) {
+    const completeMovementIfReady = () => {
+      if (!accountLoaded || !cardLoaded) return;
+      if (!vaultCard) {
+        operationError = new Error('Selecciona una tarjeta simulada válida.');
+        tx.abort();
+        return;
+      }
+
+      const buyingPower = Number(account.buyingPower ?? INITIAL_BUYING_POWER);
+      const vaultBalance = Number(vaultCard.vaultBalance || 0);
+      if (tipo === 'deposito' && amount > vaultBalance) {
+        operationError = new Error(`Saldo privado insuficiente en ${vaultCard.label} •••• ${vaultCard.last4}.`);
+        tx.abort();
+        return;
+      }
+      if (tipo === 'retiro' && amount > buyingPower) {
         operationError = new Error('El monto del retiro supera tu poder de compra disponible.');
         tx.abort();
         return;
@@ -96,10 +214,15 @@ async function applyBalanceMovement(tipo, monto, desglose = {}) {
         tx.abort();
         return;
       }
-      const nextBalance = Number((balance + (tipo === 'deposito' ? montoNeto : -amount)).toFixed(2));
+      const nextBuyingPower = Number((buyingPower + (tipo === 'deposito' ? montoNeto : -amount)).toFixed(2));
+      const nextVaultBalance = Number((vaultBalance + (tipo === 'deposito' ? -amount : montoNeto)).toFixed(2));
       const transfer = {
         ...desglose,
         tipo,
+        cardId,
+        cardLabel: vaultCard.label,
+        cardBrand: vaultCard.brand,
+        last4: vaultCard.last4,
         monto: amount,
         montoBruto: amount,
         tarifaHapi,
@@ -109,9 +232,21 @@ async function applyBalanceMovement(tipo, monto, desglose = {}) {
         fecha: new Date().toISOString(),
       };
 
-      cards.put({ ...current, balance: nextBalance, currency: current.currency || 'USD', updatedAt: transfer.fecha });
+      accounts.put({ ...account, id: SIM_ACCOUNT_ID, buyingPower: nextBuyingPower, currency: 'USD', updatedAt: transfer.fecha });
+      vaultCards.put({ ...vaultCard, vaultBalance: nextVaultBalance, balanceHidden: vaultCard.balanceHidden !== false, updatedAt: transfer.fecha });
       transfers.add(transfer);
-      result = { balance: nextBalance, transfer };
+      result = { buyingPower: nextBuyingPower, transfer };
+    };
+
+    accounts.get(SIM_ACCOUNT_ID).onsuccess = (event) => {
+      account = event.target.result || { id: SIM_ACCOUNT_ID, buyingPower: INITIAL_BUYING_POWER, currency: 'USD' };
+      accountLoaded = true;
+      completeMovementIfReady();
+    };
+    vaultCards.get(cardId).onsuccess = (event) => {
+      vaultCard = event.target.result;
+      cardLoaded = true;
+      completeMovementIfReady();
     };
 
     tx.oncomplete = () => resolve(result);

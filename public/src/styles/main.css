@@ -167,6 +167,14 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
 .virtual-card { background: linear-gradient(135deg, #1e293b, #4f46e5); color: #fff; border-radius: 18px; padding: 22px; max-width: 380px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); }
 .buying-power-card { display: flex; flex-direction: column; gap: 5px; }
 .buying-power-card strong { font-size: 1.35rem; }
+.vault-cards-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.vault-cards-header h3 { margin: 0; }
+.vault-cards-header p { margin: 5px 0 0; }
+.vault-cards-list { display: grid; gap: 10px; margin-top: 14px; }
+.vault-card-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.vault-card-info, .vault-card-balance { display: flex; flex-direction: column; gap: 5px; }
+.vault-card-balance { align-items: flex-end; text-align: right; }
+.vault-card-balance strong { font-size: 1.05rem; letter-spacing: 0.03em; }
 .card-chip { width: 42px; height: 30px; border-radius: 6px; background: linear-gradient(135deg, #fde68a, #d97706); margin-bottom: 24px; }
 .card-number { font-size: 1.25rem; letter-spacing: 0.14em; margin-bottom: 20px; }
 .card-footer { display: flex; justify-content: space-between; font-size: 0.78rem; opacity: 0.9; }

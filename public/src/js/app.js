@@ -26,7 +26,7 @@ let activeTrend = 'winners';
 let selectedPortfolioId = null;
 let showAllWatchlist = false;
 let addingWatchlistAsset = false;
-let cachedBalance = 50_000_000;
+let cachedBalance = 0;
 let toastTimeout = null;
 let watchlistTickers = loadWatchlist();
 
@@ -437,7 +437,7 @@ function renderHistorial() {
     tipo: 'transferencia',
     etiqueta: `${t.tipo === 'deposito' ? 'Depósito' : t.tipo === 'retiro' ? 'Retiro' : 'Transferencia'} (${t.estado || 'en_proceso'})`,
     titulo: t.referenciaSimulada || 'SIM-TRANSFER',
-    detalle: `${t.metodo || 'método no indicado'} · ${t.plan || 'standard'} · Bruto: ${formatUsd(t.montoBruto ?? t.monto ?? 0)} · Tarifa Hapi: ${formatUsd(t.tarifaHapi || 0)} · Neto: ${formatUsd(t.montoNeto ?? t.monto ?? 0)}`,
+    detalle: `${t.metodo || 'método no indicado'} · ${t.plan || 'standard'} · ${t.cardLabel || 'Tarjeta'} •••• ${t.last4 || '----'} · Bruto: ${formatUsd(t.montoBruto ?? t.monto ?? 0)} · Tarifa Hapi: ${formatUsd(t.tarifaHapi || 0)} · Neto: ${formatUsd(t.montoNeto ?? t.monto ?? 0)}`,
     monto: Number(t.tipo === 'deposito' ? (t.montoNeto ?? t.montoBruto ?? t.monto) : (t.montoNeto ?? t.monto ?? 0)),
     fecha: t.fecha || '',
   }));
@@ -458,8 +458,8 @@ function renderHistorial() {
       return `
         <li>
           <div>
-            <strong>${item.titulo}</strong> — <span class="muted">${item.etiqueta}</span>
-            <span class="history-meta">${item.detalle} · ${fechaTexto}</span>
+            <strong>${escapeHtml(item.titulo)}</strong> — <span class="muted">${escapeHtml(item.etiqueta)}</span>
+            <span class="history-meta">${escapeHtml(item.detalle)} · ${escapeHtml(fechaTexto)}</span>
           </div>
           <strong>$${item.monto.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</strong>
         </li>
@@ -584,7 +584,7 @@ async function cargarListas() {
         .reverse()
         .map(
           (t) =>
-            `<li><span>${t.referenciaSimulada}: Neto $${Number(t.montoNeto).toLocaleString()} USD</span><span class="muted">${t.estado}</span></li>`
+            `<li><span>${t.referenciaSimulada}: Neto ${formatUsd(t.montoNeto ?? t.monto ?? 0)} USD</span><span class="muted">${t.estado}</span></li>`
         )
         .join('');
     }
@@ -650,13 +650,45 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('form-balance')?.addEventListener('submit', submitBalanceMovement);
   document.getElementById('select-balance-operation')?.addEventListener('change', () => {
     updateBalanceMethodOptions();
+    updateFundingCardLabel();
     updateBalancePreview();
   });
   ['select-balance-method', 'select-balance-plan'].forEach((id) => {
     document.getElementById(id)?.addEventListener('change', updateBalancePreview);
   });
   document.getElementById('input-balance-amount')?.addEventListener('input', updateBalancePreview);
+  document.getElementById('btn-open-add-card')?.addEventListener('click', () => {
+    document.getElementById('modal-add-card')?.showModal();
+  });
+  document.getElementById('btn-cancel-add-card')?.addEventListener('click', () => {
+    document.getElementById('modal-add-card')?.close();
+  });
+  document.getElementById('form-add-card')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const errorEl = document.getElementById('add-card-error');
+    if (errorEl) errorEl.hidden = true;
+    try {
+      const card = await addVaultCard({
+        label: document.getElementById('input-card-alias').value,
+        brand: document.getElementById('select-card-brand').value,
+        type: document.getElementById('select-card-type').value,
+        last4: document.getElementById('input-card-last4').value,
+      });
+      form.reset();
+      document.getElementById('modal-add-card')?.close();
+      await Promise.all([refreshVaultCards(), refreshFundingCardOptions(card.id)]);
+      showToast(`Tarjeta simulada ${card.brand} •••• ${card.last4} agregada.`);
+    } catch (error) {
+      if (errorEl) {
+        errorEl.textContent = error.message || 'No se pudo agregar la tarjeta.';
+        errorEl.hidden = false;
+      }
+    }
+  });
   updateBalanceMethodOptions();
+  updateFundingCardLabel();
   updateBalancePreview();
   updateOrderFeePreview();
 
@@ -811,7 +843,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (typeof registerEtfSimulatorCard === 'function') {
     registerEtfSimulatorCard()
-      .then(updateBuyingPower)
+      .then(async () => {
+        await updateBuyingPower();
+        await Promise.all([refreshVaultCards(), refreshFundingCardOptions()]);
+      })
       .catch(console.error);
   }
 
@@ -855,6 +890,16 @@ function formatUsd(amount) {
   return `$${Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[char]);
+}
+
 function formatChangeAbs(changeAbs, price) {
   const decimals = price > 0 && price < 1 ? 4 : 2;
   const value = Number(changeAbs || 0);
@@ -876,11 +921,75 @@ async function updateBuyingPower() {
   const balanceLabel = `${formatUsd(cachedBalance)} USD`;
   const balanceEl = document.getElementById('saldo-disponible');
   const cardBalance = document.getElementById('saldo-tarjeta');
-  const cardFooterBalance = document.querySelector('.virtual-card .card-footer span:last-child');
   if (balanceEl) balanceEl.textContent = balanceLabel;
   if (cardBalance) cardBalance.textContent = `${formatUsd(cachedBalance)} USD SIMULADOS`;
-  if (cardFooterBalance) cardFooterBalance.textContent = `${formatUsd(cachedBalance)} USD SIMULADOS`;
   updateBalancePreview();
+}
+
+async function refreshVaultCards() {
+  const container = document.getElementById('vault-cards-list');
+  if (!container || typeof getVaultCards !== 'function') return;
+  const cards = await getVaultCards();
+  container.replaceChildren();
+  if (!cards.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = 'No hay tarjetas simuladas guardadas.';
+    container.append(empty);
+    return;
+  }
+
+  cards.forEach((card) => {
+    const cardElement = document.createElement('article');
+    cardElement.className = 'vault-card-item';
+    const info = document.createElement('div');
+    info.className = 'vault-card-info';
+    const title = document.createElement('strong');
+    title.textContent = `${card.label} · ${card.brand} •••• ${card.last4}`;
+    const type = document.createElement('span');
+    type.className = 'muted';
+    type.textContent = card.type === 'credit' ? 'Crédito simulado' : 'Débito simulado';
+    info.append(title, type);
+
+    const balanceArea = document.createElement('div');
+    balanceArea.className = 'vault-card-balance';
+    const balance = document.createElement('strong');
+    balance.textContent = card.balanceHidden !== false ? '••••••' : `${formatUsd(card.vaultBalance)} USD`;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'btn-link';
+    toggle.dataset.toggleVaultCard = card.id;
+    toggle.textContent = card.balanceHidden !== false ? 'Ver saldo' : 'Ocultar saldo';
+    balanceArea.append(balance, toggle);
+    cardElement.append(info, balanceArea);
+    container.append(cardElement);
+  });
+
+  container.querySelectorAll('[data-toggle-vault-card]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        await toggleVaultCardPrivacy(button.dataset.toggleVaultCard);
+        await refreshVaultCards();
+      } catch (error) {
+        showToast(error.message || 'No se pudo cambiar la privacidad del saldo.');
+      }
+    });
+  });
+}
+
+async function refreshFundingCardOptions(selectedCardId) {
+  const select = document.getElementById('select-funding-card');
+  if (!select || typeof getCardOptionsForFunding !== 'function') return;
+  const options = await getCardOptionsForFunding();
+  select.replaceChildren();
+  options.forEach((card) => {
+    const option = new Option(`${card.label} · ${card.brand} •••• ${card.last4}`, card.id);
+    select.add(option);
+  });
+  if (selectedCardId && options.some((card) => card.id === selectedCardId)) {
+    select.value = selectedCardId;
+  }
+  select.disabled = options.length === 0;
 }
 
 function updateBalanceMethodOptions() {
@@ -890,6 +999,12 @@ function updateBalanceMethodOptions() {
   const cardOption = methodSelect.querySelector('option[value="card"]');
   if (cardOption) cardOption.disabled = operation === 'retiro';
   if (operation === 'retiro' && methodSelect.value === 'card') methodSelect.value = 'airtm';
+}
+
+function updateFundingCardLabel() {
+  const operation = document.getElementById('select-balance-operation')?.value || 'deposito';
+  const label = document.getElementById('label-funding-card');
+  if (label) label.textContent = operation === 'deposito' ? 'Tarjeta de origen' : 'Tarjeta destino de la bóveda';
 }
 
 function updateBalancePreview() {
@@ -930,6 +1045,7 @@ function openBalanceForm(type) {
   const operation = document.getElementById('select-balance-operation');
   if (operation) operation.value = type;
   updateBalanceMethodOptions();
+  updateFundingCardLabel();
   updateBalancePreview();
   document.getElementById('input-balance-amount')?.focus();
 }
@@ -985,6 +1101,7 @@ async function submitBalanceMovement(event) {
   const type = document.getElementById('select-balance-operation')?.value || 'deposito';
   const method = document.getElementById('select-balance-method')?.value || (type === 'deposito' ? 'card' : 'airtm');
   const plan = document.getElementById('select-balance-plan')?.value || 'standard';
+  const cardId = document.getElementById('select-funding-card')?.value;
   if (!event.currentTarget.reportValidity()) return;
 
   try {
@@ -994,15 +1111,16 @@ async function submitBalanceMovement(event) {
     const net = Number((amount - fee).toFixed(2));
     if (net < 0) throw new Error('El monto debe cubrir la tarifa Hapi para poder ejecutar esta operación.');
     const result = await applyBalanceMovement(type, amount, {
+      cardId,
       metodo: method,
       plan,
       tarifaHapi: fee,
       montoNeto: net,
     });
-    cachedBalance = result.balance;
+    cachedBalance = result.buyingPower;
     await cargarListas();
-    await updateBuyingPower();
-    showToast(`${type === 'retiro' ? 'Retiro' : 'Depósito'} ${method} confirmado. Neto: ${formatUsd(net)}; tarifa Hapi: ${formatUsd(fee)}. Saldo: ${formatUsd(cachedBalance)} USD.`);
+    await Promise.all([updateBuyingPower(), refreshVaultCards(), refreshFundingCardOptions(cardId)]);
+    showToast(`${type === 'retiro' ? 'Retiro' : 'Depósito'} ${method} confirmado. Neto: ${formatUsd(net)}; tarifa Hapi: ${formatUsd(fee)}. Poder de compra: ${formatUsd(cachedBalance)} USD.`);
   } catch (error) {
     if (errorEl) {
       errorEl.textContent = error.message || 'No se pudo completar la operación.';

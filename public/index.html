@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="./icons/icon.png" />
   <link rel="apple-touch-icon" href="./icons/icon.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./src/styles/main.css?v=14" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=15" />
 </head>
 <body>
   <div id="splash-screen" class="splash-screen" aria-label="Cargando SimETF">
@@ -122,7 +122,7 @@
               <button type="button" class="btn-primary home-fund-btn" data-balance-action="deposit">Financia tu cuenta</button>
               <div class="buying-power-row">
                 <button type="button" class="buying-power-link" data-jump="view-tarjeta">Poder de compra <span>›</span></button>
-                <strong id="saldo-disponible">$50,000,000.00</strong>
+                <strong id="saldo-disponible">Cargando saldo…</strong>
               </div>
               <div class="home-actions">
                 <button type="button" class="home-action" data-balance-action="deposit">
@@ -329,15 +329,17 @@
           <section id="view-tarjeta" class="view">
             <div class="card buying-power-card">
               <span class="muted">Poder de compra disponible</span>
-              <strong id="saldo-tarjeta">$50,000,000.00 USD</strong>
+              <strong id="saldo-tarjeta">Cargando saldo…</strong>
             </div>
-            <div class="virtual-card">
-              <div class="card-chip"></div>
-              <div class="card-number">•••• •••• •••• 4821</div>
-              <div class="card-footer">
-                <span>Gerardo Zelaya</span>
-                <span>50M USD SIMULADOS</span>
+            <div class="card vault-cards-card">
+              <div class="vault-cards-header">
+                <div>
+                  <h3>Tarjetas privadas</h3>
+                  <p class="muted">Los saldos se ocultan por defecto y solo se muestran aquí.</p>
+                </div>
+                <button type="button" class="btn-secondary" id="btn-open-add-card">+ Agregar tarjeta</button>
               </div>
+              <div id="vault-cards-list" class="vault-cards-list" aria-live="polite"></div>
             </div>
             <div class="card">
               <h3>Depósitos y Retiros</h3>
@@ -348,6 +350,8 @@
                   <option value="deposito">Depositar</option>
                   <option value="retiro">Retirar</option>
                 </select>
+                <label for="select-funding-card" id="label-funding-card">Tarjeta de origen</label>
+                <select id="select-funding-card" required></select>
                 <label for="select-balance-method">Método</label>
                 <select id="select-balance-method">
                   <option value="card">Tarjeta (card)</option>
@@ -422,6 +426,33 @@
       <div class="modal-actions">
         <button type="button" class="btn-secondary" id="btn-cancel-portfolio-sim">Cancelar</button>
         <button type="submit" class="btn-primary">Aplicar simulación</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="modal-add-card" class="modal-dialog">
+    <form id="form-add-card" class="modal-box">
+      <h3>Agregar tarjeta simulada</h3>
+      <p class="muted">No ingreses datos reales. Solo guardamos alias, marca y últimos cuatro dígitos de prueba.</p>
+      <label for="input-card-alias">Alias</label>
+      <input id="input-card-alias" type="text" maxlength="40" placeholder="Ej. Mi tarjeta principal" required />
+      <label for="select-card-brand">Marca</label>
+      <select id="select-card-brand">
+        <option value="Visa">Visa</option>
+        <option value="Mastercard">Mastercard</option>
+        <option value="Otra">Otra</option>
+      </select>
+      <label for="select-card-type">Tipo</label>
+      <select id="select-card-type">
+        <option value="debit">Débito</option>
+        <option value="credit">Crédito</option>
+      </select>
+      <label for="input-card-last4">Últimos 4 dígitos simulados</label>
+      <input id="input-card-last4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="1234" required />
+      <p id="add-card-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btn-cancel-add-card">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar tarjeta</button>
       </div>
     </form>
   </dialog>
