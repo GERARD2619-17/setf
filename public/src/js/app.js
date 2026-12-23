@@ -12,6 +12,7 @@ if ('serviceWorker' in navigator) {
 }
 
 const THEME_KEY = 'sim_etf_theme';
+const WATCHLIST_KEY = 'sim_etf_watchlist';
 const DONUT_COLORS = ['#4F46E5', '#22D3EE', '#8B5CF6', '#10B981', '#F59E0B', '#EC4899'];
 
 let portfolioTab = 'portfolio';
@@ -23,6 +24,20 @@ let activePortfolioFilter = 'all';
 let activeCategory = 'all';
 let activeTrend = 'winners';
 let selectedPortfolioId = null;
+let showAllWatchlist = false;
+let addingWatchlistAsset = false;
+let cachedBalance = 50_000_000;
+let toastTimeout = null;
+let watchlistTickers = loadWatchlist();
+
+function loadWatchlist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || 'null');
+    return Array.isArray(saved) ? saved : ['SPY', 'QQQ', 'VOO', 'AAPL', 'TSLA', 'VTI'];
+  } catch {
+    return ['SPY', 'QQQ', 'VOO', 'AAPL', 'TSLA', 'VTI'];
+  }
+}
 
 function isIosSafari() {
   const ua = navigator.userAgent || '';
@@ -116,6 +131,7 @@ function refreshMarketUi() {
   renderBrowse(getSearchQuery());
   renderActiveVolume();
   renderPortafolio(cachedOrders);
+  updateOrderFeePreview();
 }
 
 function renderWatchlist() {
@@ -123,15 +139,20 @@ function renderWatchlist() {
   const countEl = document.getElementById('watchlist-count');
   if (!ul || typeof getAllQuotes !== 'function') return;
 
-  const quotes = getAllQuotes();
+  const quotes = watchlistTickers
+    .map((ticker) => getAllQuotes().find((quote) => quote.ticker === ticker))
+    .filter(Boolean);
   if (countEl) countEl.textContent = `${quotes.length} Assets`;
+  const toggleButton = document.getElementById('btn-toggle-watchlist');
+  if (toggleButton) {
+    toggleButton.hidden = quotes.length <= 5;
+    toggleButton.textContent = showAllWatchlist ? 'Ver menos' : 'Ver más';
+  }
 
   ul.innerHTML = quotes
-    .slice(0, 5)
+    .slice(0, showAllWatchlist ? quotes.length : 5)
     .map((q) => {
       const isUp = q.changePct >= 0;
-      const sign = isUp ? '+' : '';
-      const decimals = q.currentPrice > 0 && q.currentPrice < 1 ? 4 : 2;
       return `
         <li data-select-ticker="${q.ticker}">
           <div class="wl-left">
@@ -140,7 +161,7 @@ function renderWatchlist() {
           </div>
           <div class="wl-right">
             <strong>$${formatPriceText(q.currentPrice)}</strong>
-            <span class="${isUp ? 'pct-up' : 'pct-down'}">${sign}$${Math.abs(q.changeAbs).toFixed(decimals)} (${sign}${q.changePct.toFixed(2)}%)</span>
+            <span class="${isUp ? 'pct-up' : 'pct-down'}">${formatChangeAbs(q.changeAbs, q.currentPrice)} (${isUp ? '+' : ''}${q.changePct.toFixed(2)}%)</span>
           </div>
         </li>
       `;
@@ -149,8 +170,26 @@ function renderWatchlist() {
 
   ul.querySelectorAll('[data-select-ticker]').forEach((li) => {
     li.addEventListener('click', () => {
+      const ticker = li.dataset.selectTicker;
+      if (addingWatchlistAsset) {
+        if (!watchlistTickers.includes(ticker)) {
+          watchlistTickers.push(ticker);
+          try {
+            localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlistTickers));
+          } catch (error) {
+            console.warn('No se pudo guardar la watchlist:', error);
+          }
+          showToast(`${ticker} se agregó a Watchlists.`);
+        } else {
+          showToast(`${ticker} ya está en Watchlists.`);
+        }
+        addingWatchlistAsset = false;
+        renderWatchlist();
+        renderBrowse(getSearchQuery());
+        return;
+      }
       const select = document.getElementById('select-etf');
-      if (select) select.value = li.dataset.selectTicker;
+      if (select) select.value = ticker;
       activarVista('view-orden');
     });
   });
@@ -192,13 +231,12 @@ function renderBrowse(filterText = '') {
   const items = getAllQuotes()
     .filter((item) => activeCategory === 'all' || item.category === activeCategory)
     .filter((item) => !q || item.ticker.includes(q) || item.name.toUpperCase().includes(q))
-    .filter((item) => (activeTrend === 'winners' ? item.changePct >= 0 : item.changePct < 0));
+    .filter((item) => q || addingWatchlistAsset || (activeTrend === 'winners' ? item.changePct >= 0 : item.changePct < 0));
 
   ul.innerHTML = items.length
     ? items
         .map((item) => {
           const isUp = item.changePct >= 0;
-          const sign = isUp ? '+' : '';
           return `
             <li data-select-ticker="${item.ticker}">
               <div class="wl-left">
@@ -210,7 +248,8 @@ function renderBrowse(filterText = '') {
               </div>
               <div class="thematic-right">
                 <strong>$${formatPriceText(item.currentPrice)}</strong>
-                <span class="${isUp ? 'pct-up' : 'pct-down'}">${sign}${item.changePct.toFixed(2)}%</span>
+                <span class="${isUp ? 'pct-up' : 'pct-down'}">${isUp ? '+' : ''}${item.changePct.toFixed(2)}%</span>
+                ${addingWatchlistAsset ? '<span class="muted">Agregar a Watchlists</span>' : ''}
               </div>
             </li>
           `;
@@ -220,8 +259,22 @@ function renderBrowse(filterText = '') {
 
   ul.querySelectorAll('[data-select-ticker]').forEach((li) => {
     li.addEventListener('click', () => {
+      const ticker = li.dataset.selectTicker;
+      if (addingWatchlistAsset) {
+        if (!watchlistTickers.includes(ticker)) {
+          watchlistTickers.push(ticker);
+          try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlistTickers)); } catch (error) { console.warn('No se pudo guardar la watchlist:', error); }
+          showToast(`${ticker} se agregó a Watchlists.`);
+        } else {
+          showToast(`${ticker} ya está en Watchlists.`);
+        }
+        addingWatchlistAsset = false;
+        renderWatchlist();
+        renderBrowse(getSearchQuery());
+        return;
+      }
       const select = document.getElementById('select-etf');
-      if (select) select.value = li.dataset.selectTicker;
+      if (select) select.value = ticker;
       activarVista('view-orden');
     });
   });
@@ -371,19 +424,21 @@ function renderHistorial() {
 
   const ordenesItems = cachedOrders.map((o) => ({
     tipo: o.tipo || 'compra_simulada',
-    etiqueta: o.tipo === 'compra_portafolio_simulada' ? `Portafolio (${o.portfolioId || 'modelo'})` : 'Compra simulada',
+    etiqueta: o.tipo === 'compra_portafolio_simulada'
+      ? `Portafolio (${o.portfolioId || 'modelo'})`
+      : o.tipo === 'venta_simulada' ? 'Venta simulada' : 'Compra simulada',
     titulo: o.etf,
-    detalle: `${Number(o.shares || 0).toFixed(4)} acc. @ $${Number(o.precioUnitario || 0).toFixed(2)}`,
+    detalle: `${Number(o.shares || 0).toFixed(4)} acc. @ ${formatUsd(o.precioUnitario || 0)} · Comisión estimada: ${formatUsd(o.comisionTotal || 0)}`,
     monto: Number(o.monto || 0),
     fecha: o.fecha || '',
   }));
 
   const transferItems = cachedTransfers.map((t) => ({
     tipo: 'transferencia',
-    etiqueta: `Transferencia (${t.estado || 'en_proceso'})`,
+    etiqueta: `${t.tipo === 'deposito' ? 'Depósito' : t.tipo === 'retiro' ? 'Retiro' : 'Transferencia'} (${t.estado || 'en_proceso'})`,
     titulo: t.referenciaSimulada || 'SIM-TRANSFER',
-    detalle: `Comisión red: $${Number(t.comisionRed || 0).toLocaleString()}`,
-    monto: Number(t.montoNeto || 0),
+    detalle: `${t.metodo || 'método no indicado'} · ${t.plan || 'standard'} · Bruto: ${formatUsd(t.montoBruto ?? t.monto ?? 0)} · Tarifa Hapi: ${formatUsd(t.tarifaHapi || 0)} · Neto: ${formatUsd(t.montoNeto ?? t.monto ?? 0)}`,
+    monto: Number(t.tipo === 'deposito' ? (t.montoNeto ?? t.montoBruto ?? t.monto) : (t.montoNeto ?? t.monto ?? 0)),
     fecha: t.fecha || '',
   }));
 
@@ -416,9 +471,10 @@ function renderHistorial() {
 function buildPositions(ordenes = []) {
   return ordenes.reduce((acc, o) => {
     const ticker = o.etf;
-    const monto = Number(o.monto || 0);
+    const direction = o.tipo === 'venta_simulada' ? -1 : 1;
+    const monto = Number(o.monto || 0) * direction;
     const quote = typeof getMarketQuote === 'function' ? getMarketQuote(ticker) : { currentPrice: 100 };
-    const shares = Number(o.shares ?? monto / quote.currentPrice);
+    const shares = Number(o.shares ?? Math.abs(monto) / quote.currentPrice) * direction;
 
     if (!acc[ticker]) acc[ticker] = { ticker, amount: 0, shares: 0, price: quote.currentPrice };
     acc[ticker].amount += monto;
@@ -565,10 +621,44 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-add-watchlist')?.addEventListener('click', () => {
+    addingWatchlistAsset = true;
     activarVista('view-search');
     setDiscoverTab('browse');
     document.getElementById('buscador-interno')?.focus();
+    renderBrowse(getSearchQuery());
+    showToast('Selecciona un activo para agregarlo a Watchlists.');
   });
+
+  document.getElementById('btn-toggle-watchlist')?.addEventListener('click', () => {
+    showAllWatchlist = !showAllWatchlist;
+    renderWatchlist();
+  });
+
+  document.querySelectorAll('[data-balance-action]').forEach((action) => {
+    const open = () => openBalanceForm(action.dataset.balanceAction === 'withdraw' ? 'retiro' : 'deposito');
+    action.addEventListener('click', open);
+    if (action.getAttribute('role') === 'button') {
+      action.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open();
+        }
+      });
+    }
+  });
+
+  document.getElementById('form-balance')?.addEventListener('submit', submitBalanceMovement);
+  document.getElementById('select-balance-operation')?.addEventListener('change', () => {
+    updateBalanceMethodOptions();
+    updateBalancePreview();
+  });
+  ['select-balance-method', 'select-balance-plan'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', updateBalancePreview);
+  });
+  document.getElementById('input-balance-amount')?.addEventListener('input', updateBalancePreview);
+  updateBalanceMethodOptions();
+  updateBalancePreview();
+  updateOrderFeePreview();
 
   document.querySelectorAll('[data-discover-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setDiscoverTab(btn.dataset.discoverTab));
@@ -653,6 +743,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const etf = document.getElementById('select-etf').value;
     const monto = parseFloat(document.getElementById('input-monto').value);
+    const side = document.getElementById('select-tipo-orden').value;
     const quote = getMarketQuote(etf);
     const fb = document.getElementById('orden-feedback');
 
@@ -662,6 +753,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const shares = +(monto / quote.currentPrice).toFixed(6);
+    if (side === 'sell' && shares > getAvailableShares(etf) + 1e-8) {
+      if (fb) fb.textContent = `No tienes suficientes acciones simuladas de ${etf} para vender ${shares.toFixed(4)}.`;
+      return;
+    }
+    const feeDetails = getOrderFeeDetails(side, monto, shares);
 
     const db = await openDB();
     const tx = db.transaction('ordenes_simuladas', 'readwrite');
@@ -670,31 +766,24 @@ document.addEventListener('DOMContentLoaded', () => {
       monto,
       precioUnitario: quote.currentPrice,
       shares,
+      side,
+      clearing: feeDetails.clearing,
+      sec: feeDetails.sec,
+      finraTaf: feeDetails.finraTaf,
+      comisionTotal: feeDetails.total,
       fecha: new Date().toISOString(),
-      tipo: 'compra_simulada',
+      tipo: side === 'sell' ? 'venta_simulada' : 'compra_simulada',
     });
 
     tx.oncomplete = () => {
-      if (fb) fb.textContent = `Orden simulada registrada: $${monto.toFixed(2)} USD en ${etf} (${shares.toFixed(4)} acc.).`;
+      if (fb) fb.textContent = `${side === 'sell' ? 'Venta' : 'Compra'} simulada de ${etf} registrada por ${formatUsd(monto)}; comisiones estimadas: ${formatUsd(feeDetails.total)}.`;
       cargarListas();
     };
   });
 
-  document.getElementById('btn-simular-envio')?.addEventListener('click', async () => {
-    if (typeof calcularDesgloseRetiro !== 'function') return;
-    const desglose = calcularDesgloseRetiro(50_000_000.0);
-
-    const db = await openDB();
-    const tx = db.transaction('transferencias_tarjeta', 'readwrite');
-    tx.objectStore('transferencias_tarjeta').add({
-      ...desglose,
-      diasHabilesEstimados: '1-3',
-      estado: 'en_proceso',
-      referenciaSimulada: 'SIM-' + Date.now(),
-      fecha: new Date().toISOString(),
-    });
-
-    tx.oncomplete = () => cargarListas();
+  ['select-tipo-orden', 'select-etf', 'input-monto', 'select-plan-orden', 'check-24x5'].forEach((id) => {
+    const input = document.getElementById(id);
+    input?.addEventListener(id === 'input-monto' ? 'input' : 'change', updateOrderFeePreview);
   });
 
   document.querySelectorAll('[data-invest-action]').forEach((button) => {
@@ -722,10 +811,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (typeof registerEtfSimulatorCard === 'function') {
     registerEtfSimulatorCard()
-      .then(() => {
-        const saldoEl = document.getElementById('saldo-disponible');
-        if (saldoEl) saldoEl.textContent = '$50,000,000.00 USD';
-      })
+      .then(updateBuyingPower)
       .catch(console.error);
   }
 
@@ -741,14 +827,11 @@ function renderVolumeCards(containerId, tickers) {
     .map((ticker) => {
       const item = getMarketQuote(ticker);
       const isUp = item.changePct >= 0;
-      const sign = isUp ? '+' : '';
-      const decimals = item.currentPrice > 0 && item.currentPrice < 1 ? 4 : 2;
-      const changeLabel = item.changeAbs === 0 ? '$0.00' : `${sign}${Math.abs(item.changeAbs).toFixed(decimals)}`;
       return `
         <button type="button" class="active-volume-card" data-select-ticker="${item.ticker}">
           <span class="volume-symbol"><span class="ticker-dot" style="background:${item.color}">${item.ticker.slice(0, 1)}</span><strong>${item.ticker}</strong></span>
           <strong>$${formatPriceText(item.currentPrice)}</strong>
-          <span class="${isUp ? 'pct-up' : 'pct-down'}">${changeLabel} (${sign}${item.changePct.toFixed(2)}%)</span>
+          <span class="${isUp ? 'pct-up' : 'pct-down'}">${formatChangeAbs(item.changeAbs, item.currentPrice)} (${isUp ? '+' : ''}${item.changePct.toFixed(2)}%)</span>
         </button>
       `;
     })
@@ -766,4 +849,164 @@ function renderVolumeCards(containerId, tickers) {
 function renderActiveVolume() {
   renderVolumeCards('active-volume-list', ['HUBC', 'NIVF', 'FBLG', 'SOXL', 'AMOD']);
   renderVolumeCards('dollar-volume-list', ['NVDA', 'SOXL', 'SOXS', 'MU']);
+}
+
+function formatUsd(amount) {
+  return `$${Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function formatChangeAbs(changeAbs, price) {
+  const decimals = price > 0 && price < 1 ? 4 : 2;
+  const value = Number(changeAbs || 0);
+  return `${value < 0 ? '-' : '+'}$${Math.abs(value).toFixed(decimals)}`;
+}
+
+function showToast(message) {
+  const toast = document.getElementById('app-toast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => { toast.hidden = true; }, 3600);
+}
+
+async function updateBuyingPower() {
+  if (typeof getSimulatorBalance !== 'function') return;
+  cachedBalance = await getSimulatorBalance();
+  const balanceLabel = `${formatUsd(cachedBalance)} USD`;
+  const balanceEl = document.getElementById('saldo-disponible');
+  const cardBalance = document.getElementById('saldo-tarjeta');
+  const cardFooterBalance = document.querySelector('.virtual-card .card-footer span:last-child');
+  if (balanceEl) balanceEl.textContent = balanceLabel;
+  if (cardBalance) cardBalance.textContent = `${formatUsd(cachedBalance)} USD SIMULADOS`;
+  if (cardFooterBalance) cardFooterBalance.textContent = `${formatUsd(cachedBalance)} USD SIMULADOS`;
+  updateBalancePreview();
+}
+
+function updateBalanceMethodOptions() {
+  const operation = document.getElementById('select-balance-operation')?.value || 'deposito';
+  const methodSelect = document.getElementById('select-balance-method');
+  if (!methodSelect) return;
+  const cardOption = methodSelect.querySelector('option[value="card"]');
+  if (cardOption) cardOption.disabled = operation === 'retiro';
+  if (operation === 'retiro' && methodSelect.value === 'card') methodSelect.value = 'airtm';
+}
+
+function updateBalancePreview() {
+  const type = document.getElementById('select-balance-operation')?.value || 'deposito';
+  const method = document.getElementById('select-balance-method')?.value || (type === 'deposito' ? 'card' : 'airtm');
+  const plan = document.getElementById('select-balance-plan')?.value || 'standard';
+  const amount = Number(document.getElementById('input-balance-amount')?.value || 0);
+  const preview = document.getElementById('balance-operation-preview');
+  const warning = document.getElementById('balance-method-warning');
+  const error = document.getElementById('balance-operation-error');
+  if (!preview || !Number.isFinite(amount) || amount <= 0) {
+    if (preview) preview.innerHTML = '';
+    if (warning) warning.hidden = true;
+    return;
+  }
+  const fee = type === 'deposito'
+    ? calcularTarifaDepositoHapi(amount, method)
+    : calcularTarifaRetiroHapi(amount, method, plan);
+  const net = Number((amount - fee).toFixed(2));
+  preview.innerHTML = `
+    <p>Monto ingresado: <strong>${formatUsd(amount)}</strong></p>
+    <p>Tarifa Hapi (${method}): <strong>-${formatUsd(fee)}</strong></p>
+    <p>Neto ${type === 'deposito' ? 'acreditado' : 'recibido'}: <strong>${formatUsd(net)}</strong></p>
+    <p>Impacto en poder de compra: <strong>${type === 'deposito' ? '+' : '-'}${formatUsd(type === 'deposito' ? Math.max(net, 0) : amount)}</strong></p>
+  `;
+  if (warning) {
+    const outsideCardRange = type === 'deposito' && method === 'card' && (amount < 5 || amount > 10_000);
+    warning.textContent = outsideCardRange
+      ? 'El monto está fuera del rango recomendado para tarjeta ($5–$10,000). La simulación se permitirá si la tarifa no supera el monto.'
+      : '';
+    warning.hidden = !outsideCardRange;
+  }
+  if (error && net >= 0) error.hidden = true;
+}
+
+function openBalanceForm(type) {
+  activarVista('view-tarjeta');
+  const operation = document.getElementById('select-balance-operation');
+  if (operation) operation.value = type;
+  updateBalanceMethodOptions();
+  updateBalancePreview();
+  document.getElementById('input-balance-amount')?.focus();
+}
+
+function getOrderFeeDetails(side, amount, shares) {
+  return calcularComisionOrdenHapi({
+    tipo: side,
+    esFraccion: Math.abs(shares - Math.round(shares)) > 1e-8,
+    es24x5: document.getElementById('check-24x5')?.checked || false,
+    plan: document.getElementById('select-plan-orden')?.value || 'standard',
+    acciones: shares,
+    montoTotal: amount,
+    fechaISO: new Date().toISOString(),
+  });
+}
+
+function updateOrderFeePreview() {
+  const preview = document.getElementById('orden-fee-breakdown');
+  if (!preview || typeof calcularComisionOrdenHapi !== 'function') return;
+  const ticker = document.getElementById('select-etf')?.value || 'SPY';
+  const quote = getMarketQuote(ticker);
+  const amount = Number(document.getElementById('input-monto')?.value || 0);
+  const side = document.getElementById('select-tipo-orden')?.value || 'buy';
+  const button = document.querySelector('#form-orden button[type="submit"]');
+  if (button) button.textContent = side === 'sell' ? 'Confirmar venta simulada' : 'Confirmar compra simulada';
+  if (!quote || quote.currentPrice <= 0 || !Number.isFinite(amount) || amount <= 0) {
+    preview.innerHTML = '<p>Ingresa un monto válido para estimar las comisiones.</p>';
+    return;
+  }
+  const shares = amount / quote.currentPrice;
+  const fees = getOrderFeeDetails(side, amount, shares);
+  preview.innerHTML = `
+    <p>Clearing: <strong>${formatUsd(fees.clearing)}</strong></p>
+    <p>SEC: <strong>${formatUsd(fees.sec)}</strong></p>
+    <p>FINRA TAF: <strong>${formatUsd(fees.finraTaf)}</strong></p>
+    <p>Comisión estimada total: <strong>${formatUsd(fees.total)}</strong></p>
+    <p>Neto estimado ${side === 'sell' ? 'a recibir' : 'invertido'}: <strong>${formatUsd(Math.max(0, amount - fees.total))}</strong> · ${shares.toFixed(6)} acciones</p>
+  `;
+}
+
+function getAvailableShares(ticker, orders = cachedOrders) {
+  return orders.reduce((total, order) => {
+    if (order.etf !== ticker) return total;
+    return total + Number(order.shares || 0) * (order.tipo === 'venta_simulada' ? -1 : 1);
+  }, 0);
+}
+
+async function submitBalanceMovement(event) {
+  event.preventDefault();
+  const errorEl = document.getElementById('balance-operation-error');
+  if (errorEl) errorEl.hidden = true;
+  const amount = Number(document.getElementById('input-balance-amount')?.value || 0);
+  const type = document.getElementById('select-balance-operation')?.value || 'deposito';
+  const method = document.getElementById('select-balance-method')?.value || (type === 'deposito' ? 'card' : 'airtm');
+  const plan = document.getElementById('select-balance-plan')?.value || 'standard';
+  if (!event.currentTarget.reportValidity()) return;
+
+  try {
+    const fee = type === 'deposito'
+      ? calcularTarifaDepositoHapi(amount, method)
+      : calcularTarifaRetiroHapi(amount, method, plan);
+    const net = Number((amount - fee).toFixed(2));
+    if (net < 0) throw new Error('El monto debe cubrir la tarifa Hapi para poder ejecutar esta operación.');
+    const result = await applyBalanceMovement(type, amount, {
+      metodo: method,
+      plan,
+      tarifaHapi: fee,
+      montoNeto: net,
+    });
+    cachedBalance = result.balance;
+    await cargarListas();
+    await updateBuyingPower();
+    showToast(`${type === 'retiro' ? 'Retiro' : 'Depósito'} ${method} confirmado. Neto: ${formatUsd(net)}; tarifa Hapi: ${formatUsd(fee)}. Saldo: ${formatUsd(cachedBalance)} USD.`);
+  } catch (error) {
+    if (errorEl) {
+      errorEl.textContent = error.message || 'No se pudo completar la operación.';
+      errorEl.hidden = false;
+    }
+  }
 }

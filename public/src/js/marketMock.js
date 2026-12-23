@@ -156,7 +156,7 @@ function formatQuotePrice(price) {
 
 function tickMarketPrices(volatility = 0.01) {
   MARKET_ASSETS.forEach((asset) => {
-    if (asset.currentPrice <= 0) return;
+    if (asset.currentPrice <= 0 || asset.quoteSource === 'api' || asset.quoteSource === 'finnhub') return;
     const deltaPct = (Math.random() * 2 - 1) * volatility;
     const prev = asset.currentPrice;
     const decimals = prev < 1 ? 4 : 2;
@@ -189,6 +189,7 @@ async function syncMarketQuotesFromAdapter(endpoint = LIVE_QUOTES_ENDPOINT) {
       asset.currentPrice = q.currentPrice;
       if (typeof q.changeAbs === 'number' && Number.isFinite(q.changeAbs)) asset.changeAbs = q.changeAbs;
       if (typeof q.changePct === 'number' && Number.isFinite(q.changePct)) asset.changePct = q.changePct;
+      asset.quoteSource = data?.source === 'finnhub' ? 'finnhub' : 'api';
       updated += 1;
     });
 
@@ -199,9 +200,54 @@ async function syncMarketQuotesFromAdapter(endpoint = LIVE_QUOTES_ENDPOINT) {
   }
 }
 
-function calcularDesgloseRetiro(montoBruto) {
-  const comisionRed = +(montoBruto * 0.015).toFixed(2);
-  const costoRetiro = 0.5;
-  const montoNeto = +(montoBruto - comisionRed - costoRetiro).toFixed(2);
-  return { montoBruto, comisionRed, costoRetiro, montoNeto };
+function calcularTarifaDepositoHapi(monto, metodo = 'card') {
+  const amount = Number(monto);
+  if (!Number.isFinite(amount) || amount < 0) throw new Error('El monto del depósito debe ser válido.');
+
+  const rates = {
+    card: Math.max(2.99, amount * 0.0385),
+    airtm: Math.max(2.99, amount * 0.0065),
+    ach: 2.99,
+    wire: 0,
+  };
+  if (!Object.prototype.hasOwnProperty.call(rates, metodo)) throw new Error('Método de depósito no válido.');
+  return Number(rates[metodo].toFixed(2));
+}
+
+function calcularTarifaRetiroHapi(monto, metodo = 'airtm', plan = 'standard') {
+  const amount = Number(monto);
+  if (!Number.isFinite(amount) || amount < 0) throw new Error('El monto del retiro debe ser válido.');
+  const rates = {
+    airtm: Math.max(4.99, amount * 0.01),
+    ach: 5.99,
+    wire: 20,
+  };
+  if (!Object.prototype.hasOwnProperty.call(rates, metodo)) throw new Error('Método de retiro no válido.');
+  return Number(rates[metodo].toFixed(2));
+}
+
+function calcularComisionOrdenHapi({
+  tipo = 'buy',
+  esFraccion = false,
+  es24x5 = false,
+  plan = 'standard',
+  acciones = 1,
+  montoTotal = 0,
+  fechaISO = new Date().toISOString(),
+} = {}) {
+  const clearing = plan === 'prime' ? 0.05 : es24x5 ? 2.99 : esFraccion ? 0.15 : 0.10;
+  let sec = 0;
+  let finraTaf = 0;
+
+  if (tipo === 'sell') {
+    sec = Math.ceil(Number(montoTotal) * 0.0000206 * 100) / 100;
+    const date = String(fechaISO).slice(0, 10);
+    const isFinraWaivedPeriod = date >= '2026-10-01' && date <= '2026-12-31';
+    if (!isFinraWaivedPeriod) {
+      finraTaf = Math.min(9.79, Math.ceil(Number(acciones) * 0.000195 * 100) / 100);
+    }
+  }
+
+  const total = Number((clearing + sec + finraTaf).toFixed(2));
+  return { clearing, sec, finraTaf, total };
 }

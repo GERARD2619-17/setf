@@ -156,12 +156,17 @@ button { font-family: inherit; }
 #lista-portafolio { flex: 1; min-width: 220px; }
 
 form { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
+.transfer-form { max-width: none; }
 form input, form select, .filter-bar input, .filter-bar select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.checkbox-label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.checkbox-label input { width: auto; margin: 0; }
 .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .filter-bar input { flex: 1; min-width: 200px; }
 .history-meta { display: block; font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 
 .virtual-card { background: linear-gradient(135deg, #1e293b, #4f46e5); color: #fff; border-radius: 18px; padding: 22px; max-width: 380px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); }
+.buying-power-card { display: flex; flex-direction: column; gap: 5px; }
+.buying-power-card strong { font-size: 1.35rem; }
 .card-chip { width: 42px; height: 30px; border-radius: 6px; background: linear-gradient(135deg, #fde68a, #d97706); margin-bottom: 24px; }
 .card-number { font-size: 1.25rem; letter-spacing: 0.14em; margin-bottom: 20px; }
 .card-footer { display: flex; justify-content: space-between; font-size: 0.78rem; opacity: 0.9; }
@@ -194,6 +199,13 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
 .modal-dialog::backdrop { background: rgba(2, 6, 23, 0.65); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 .modal-box { padding: 20px; display: flex; flex-direction: column; gap: 10px; max-width: none; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.balance-preview { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 0.86rem; }
+.form-warning { margin: 0; color: var(--accent-2); font-size: 0.86rem; }
+.form-error { margin: 0; color: var(--down); font-size: 0.86rem; }
+.home-info-card[data-balance-action] { cursor: pointer; transition: border-color 0.15s ease, transform 0.15s ease; }
+.home-info-card[data-balance-action]:hover, .home-info-card[data-balance-action]:focus-visible { border-color: var(--accent); transform: translateY(-1px); outline: none; }
+.app-toast { position: fixed; right: 20px; bottom: 20px; z-index: 10000; max-width: min(420px, calc(100vw - 32px)); padding: 13px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 12px 32px rgba(2, 6, 23, 0.28); }
+.app-toast[hidden] { display: none; }
 
 .home-hero {
   position: relative;
@@ -256,6 +268,7 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
   .search-input { max-width: 100%; width: 100%; order: 2; }
   .topbar-actions { width: 100%; justify-content: space-between; order: 1; }
   .content-grid { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .app-toast { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .right-rail { width: 100%; }
   .home-hero { grid-template-columns: 1fr; min-height: 0; }
   .home-hero-art { display: none; }
