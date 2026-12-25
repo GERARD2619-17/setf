@@ -182,6 +182,7 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
 .breakdown p { display: flex; justify-content: space-between; margin: 6px 0; }
 .watchlist-header { display: flex; align-items: center; justify-content: space-between; }
 .watchlist-subtitle { margin: 4px 0 0; }
+.watchlist-updated-at { margin: 8px 0 0; font-size: 0.75rem; }
 
 .inline-search-wrap { margin: 12px 0 8px; }
 .inline-search { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; }

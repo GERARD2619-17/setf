@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sim-etf-v15';
+const CACHE_NAME = 'sim-etf-v16';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -34,6 +34,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.includes('/api/')) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
 
   if (event.request.mode === 'navigate') {
     event.respondWith(

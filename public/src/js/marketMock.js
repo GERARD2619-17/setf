@@ -169,12 +169,12 @@ function tickMarketPrices(volatility = 0.01) {
 
 async function syncMarketQuotesFromAdapter(endpoint = LIVE_QUOTES_ENDPOINT) {
   if (!endpoint || typeof fetch !== 'function') {
-    return { source: 'mock_fallback', updated: 0 };
+    return { source: 'mock_fallback', updated: 0, updatedAt: null };
   }
 
   try {
     const tickers = MARKET_ASSETS.map((a) => a.ticker).join(',');
-    const res = await fetch(`${endpoint}?symbols=${encodeURIComponent(tickers)}`, {
+    const res = await fetch(`${endpoint}?symbols=${tickers}`, {
       cache: 'no-store',
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -185,18 +185,21 @@ async function syncMarketQuotesFromAdapter(endpoint = LIVE_QUOTES_ENDPOINT) {
 
     MARKET_ASSETS.forEach((asset) => {
       const q = quotesMap[asset.ticker];
-      if (!q || typeof q.currentPrice !== 'number' || !Number.isFinite(q.currentPrice)) return;
-      asset.currentPrice = q.currentPrice;
-      if (typeof q.changeAbs === 'number' && Number.isFinite(q.changeAbs)) asset.changeAbs = q.changeAbs;
-      if (typeof q.changePct === 'number' && Number.isFinite(q.changePct)) asset.changePct = q.changePct;
+      const currentPrice = Number(q?.currentPrice);
+      const changeAbs = Number(q?.changeAbs);
+      const changePct = Number(q?.changePct);
+      if (!q || ![currentPrice, changeAbs, changePct].every(Number.isFinite) || currentPrice <= 0) return;
+      asset.currentPrice = currentPrice;
+      asset.changeAbs = changeAbs;
+      asset.changePct = changePct;
       asset.quoteSource = data?.source === 'finnhub' ? 'finnhub' : 'api';
       updated += 1;
     });
 
-    return { source: 'live_adapter', updated };
+    return { source: 'live_adapter', updated, updatedAt: data?.updatedAt || null };
   } catch (err) {
     console.warn('Adaptador de cotizaciones no disponible; se mantiene MARKET_ASSETS:', err);
-    return { source: 'mock_fallback', updated: 0 };
+    return { source: 'mock_fallback', updated: 0, updatedAt: null };
   }
 }
 

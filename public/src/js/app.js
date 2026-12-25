@@ -28,6 +28,7 @@ let showAllWatchlist = false;
 let addingWatchlistAsset = false;
 let cachedBalance = 0;
 let toastTimeout = null;
+let lastQuotesUpdatedAt = null;
 let watchlistTickers = loadWatchlist();
 
 function loadWatchlist() {
@@ -137,7 +138,14 @@ function refreshMarketUi() {
 function renderWatchlist() {
   const ul = document.getElementById('watchlist-items');
   const countEl = document.getElementById('watchlist-count');
+  const updatedAtEl = document.getElementById('watchlist-updated-at');
   if (!ul || typeof getAllQuotes !== 'function') return;
+
+  if (updatedAtEl) {
+    updatedAtEl.textContent = lastQuotesUpdatedAt
+      ? `Actualizado ${new Date(lastQuotesUpdatedAt).toLocaleTimeString('es-MX', { hour12: false })}`
+      : 'Cotizaciones en espera';
+  }
 
   const quotes = watchlistTickers
     .map((ticker) => getAllQuotes().find((quote) => quote.ticker === ticker))
@@ -751,7 +759,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-refresh-prices')?.addEventListener('click', async () => {
     if (typeof syncMarketQuotesFromAdapter === 'function') {
       const syncResult = await syncMarketQuotesFromAdapter();
-      if (syncResult.updated > 0) {
+      if (syncResult.source !== 'mock_fallback') {
+        lastQuotesUpdatedAt = syncResult.updatedAt || lastQuotesUpdatedAt;
         refreshMarketUi();
         return;
       }
@@ -836,7 +845,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof syncMarketQuotesFromAdapter === 'function') {
     syncMarketQuotesFromAdapter()
       .then((syncResult) => {
-        if (syncResult.updated > 0) refreshMarketUi();
+        if (syncResult.source !== 'mock_fallback') {
+          lastQuotesUpdatedAt = syncResult.updatedAt || lastQuotesUpdatedAt;
+          refreshMarketUi();
+        }
       })
       .catch(console.error);
   }
