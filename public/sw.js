@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sim-etf-v17';
+const CACHE_NAME = 'sim-etf-v18';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -40,21 +40,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (event.request.mode === 'navigate') {
+  const isHtml = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/';
+  const isCodeAsset = url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
+
+  if (isHtml || isCodeAsset) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(isHtml ? '/index.html' : event.request, clone));
+          }
           return response;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => {
+          if (isHtml) return caches.match('/index.html', { ignoreSearch: true });
+          return caches.match(event.request, { ignoreSearch: true });
+        })
     );
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((response) => {
         if (response.ok) {

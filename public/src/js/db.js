@@ -1,5 +1,5 @@
 const DB_NAME = 'fintech_sandbox_db';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const SIM_ACCOUNT_ID = 'sim-buying-power';
 const DEFAULT_VAULT_CARD_ID = 'sim-card-4821';
 const INITIAL_VAULT_BALANCE = 50_000_000;
@@ -26,7 +26,7 @@ function openDB() {
         db.createObjectStore('alertas_precio', { keyPath: 'id', autoIncrement: true });
       }
 
-      if (e.oldVersion < 3 && db.objectStoreNames.contains('virtual_cards')) {
+      if (e.oldVersion < 4 && db.objectStoreNames.contains('virtual_cards')) {
         const accounts = e.target.transaction.objectStore('virtual_cards');
         const cursorRequest = accounts.openCursor();
         cursorRequest.onsuccess = (cursorEvent) => {
@@ -34,7 +34,7 @@ function openDB() {
           if (!cursor) return;
           const account = cursor.value;
           const savedPower = Number(account.buyingPower ?? account.balance);
-          if ([SIM_ACCOUNT_ID, DEFAULT_VAULT_CARD_ID].includes(account.id) && savedPower === INITIAL_VAULT_BALANCE) {
+          if (account.id === SIM_ACCOUNT_ID && savedPower >= INITIAL_VAULT_BALANCE) {
             account.buyingPower = INITIAL_BUYING_POWER;
             if ('balance' in account) account.balance = INITIAL_BUYING_POWER;
             cursor.update(account);
