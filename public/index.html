@@ -138,6 +138,7 @@
                   <span>Invertir</span>
                 </button>
               </div>
+              <button type="button" class="btn-secondary tutorial-entry-btn" data-open-tutorial>¿Por dónde empezar? · Cómo usar</button>
             </div>
 
             <div class="home-discovery-grid">
@@ -198,6 +199,37 @@
 
               <!-- TAB: PORTFOLIOS -->
               <div id="discover-portfolios" class="discover-panel">
+                <details class="portfolio-guide-card">
+                  <summary>
+                    <div>
+                      <strong>¿Qué portafolio me conviene?</strong>
+                      <span class="muted">Comparación educativa según perfil</span>
+                    </div>
+                    <span class="portfolio-guide-chevron">›</span>
+                  </summary>
+                  <div class="portfolio-profile-grid">
+                    <article class="portfolio-profile">
+                      <span class="portfolio-profile-icon">🌱</span>
+                      <h4>Principiante / Largo plazo</h4>
+                      <p>Enfoque indexado amplio y diversificado.</p>
+                      <small>Ej.: Three-Fund Clásico · VOO · VTI</small>
+                    </article>
+                    <article class="portfolio-profile">
+                      <span class="portfolio-profile-icon">👑</span>
+                      <h4>Ingresos / Dividendos</h4>
+                      <p>Consumo estable y activos con pagos estimados.</p>
+                      <small>Ej.: SCHD · KO · PG · PEP</small>
+                    </article>
+                    <article class="portfolio-profile">
+                      <span class="portfolio-profile-icon">🚀</span>
+                      <h4>Crecimiento / Mayor riesgo</h4>
+                      <p>Mayor exposición tecnológica y volatilidad.</p>
+                      <small>Ej.: QQQ · NVDA · AAPL</small>
+                    </article>
+                  </div>
+                  <p class="portfolio-guide-disclaimer">No existe un único “mejor” portafolio: depende del plazo y la tolerancia al riesgo. Esta comparación es una simulación educativa, no una recomendación de inversión.</p>
+                </details>
+
                 <button type="button" class="create-portfolio-card" data-jump="view-orden">
                   <span class="plus-icon">+</span>
                   <span>
@@ -378,6 +410,7 @@
           <section id="view-more" class="view">
             <div class="card">
               <h2>Más opciones (Simulado)</h2>
+              <button type="button" class="btn-secondary tutorial-entry-btn" data-open-tutorial>¿Por dónde empezar? · Cómo usar</button>
               <ul class="list">
                 <li><strong>Account Settings</strong><span class="muted">Perfil de práctica</span></li>
                 <li><strong>Price Alerts</strong><span class="muted">Store alertas_precio listo</span></li>
@@ -491,6 +524,24 @@
         <button type="submit" class="btn-primary">Guardar tarjeta</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="modal-tutorial" class="modal-dialog tutorial-dialog">
+    <div class="modal-box tutorial-modal-box">
+      <div class="tutorial-progress-row">
+        <span id="tutorial-step-label" class="muted">Paso 1 de 5</span>
+        <button type="button" class="tutorial-close" id="btn-tutorial-close" aria-label="Cerrar tutorial">×</button>
+      </div>
+      <div id="tutorial-progress" class="tutorial-progress" aria-hidden="true"><span></span></div>
+      <div class="tutorial-step-icon" id="tutorial-step-icon">💳</div>
+      <h3 id="tutorial-step-title">Revisa Tarjeta</h3>
+      <p id="tutorial-step-copy">Tus fondos privados viven separados del poder de compra y permanecen ocultos por defecto.</p>
+      <div class="modal-actions tutorial-actions">
+        <button type="button" class="btn-secondary" id="btn-tutorial-skip">Omitir</button>
+        <button type="button" class="btn-secondary" id="btn-tutorial-prev" disabled>Anterior</button>
+        <button type="button" class="btn-primary" id="btn-tutorial-next">Siguiente</button>
+      </div>
+    </div>
   </dialog>
 
   <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>

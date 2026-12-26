@@ -1266,3 +1266,106 @@ function renderDividendProjection(ordenes = cachedOrders) {
 document.getElementById('input-aporte-mensual')?.addEventListener('input', () => {
     renderDividendProjection(cachedOrders);
   });
+
+const TUTORIAL_DONE_KEY = 'sim_etf_tutorial_done';
+let tutorialStep = 0;
+
+const TUTORIAL_STEPS = [
+  {
+    icon: '💳',
+    title: 'Revisa Tarjeta',
+    copy: 'Tus fondos privados viven separados del Poder de compra. Las tarjetas privadas permanecen ocultas por defecto.'
+  },
+  {
+    icon: '⇩',
+    title: 'Haz un Depósito simulado',
+    copy: 'Observa cómo la tarifa Hapi 2026 se descuenta antes de confirmar el monto neto que llega al poder de compra.'
+  },
+  {
+    icon: '🔎',
+    title: 'Explora Buscar y Watchlist',
+    copy: 'Las cotizaciones provienen de Finnhub y pueden variar frente a Hapi por cierre, feriados o después del horario regular.'
+  },
+  {
+    icon: '📈',
+    title: 'Prueba Órdenes o Portafolios modelo',
+    copy: 'Ejecuta una compra simulada con montos pequeños. Puedes empezar con una estrategia indexada o un portafolio temático.'
+  },
+  {
+    icon: '🧭',
+    title: 'Revisa Portafolio e Historial',
+    copy: 'Analiza la distribución, la proyección estimada de dividendos y los movimientos con una vista limpia y auditable.'
+  }
+];
+
+function markTutorialDone() {
+  try {
+    localStorage.setItem(TUTORIAL_DONE_KEY, 'true');
+  } catch (error) {
+    console.warn('No se pudo guardar el estado del tutorial:', error);
+  }
+}
+
+function renderTutorialStep() {
+  const step = TUTORIAL_STEPS[tutorialStep];
+  if (!step) return;
+
+  const icon = document.getElementById('tutorial-step-icon');
+  const title = document.getElementById('tutorial-step-title');
+  const copy = document.getElementById('tutorial-step-copy');
+  const label = document.getElementById('tutorial-step-label');
+  const prev = document.getElementById('btn-tutorial-prev');
+  const next = document.getElementById('btn-tutorial-next');
+  const progress = document.querySelector('#tutorial-progress span');
+
+  if (icon) icon.textContent = step.icon;
+  if (title) title.textContent = step.title;
+  if (copy) copy.textContent = step.copy;
+  if (label) label.textContent = `Paso ${tutorialStep + 1} de ${TUTORIAL_STEPS.length}`;
+  if (prev) prev.disabled = tutorialStep === 0;
+  if (next) next.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'Finalizar' : 'Siguiente';
+  if (progress) progress.style.width = `${((tutorialStep + 1) / TUTORIAL_STEPS.length) * 100}%`;
+}
+
+function openTutorial(force = false) {
+  if (!force) {
+    try {
+      if (localStorage.getItem(TUTORIAL_DONE_KEY) === 'true') return;
+    } catch (_) {}
+  }
+
+  tutorialStep = 0;
+  renderTutorialStep();
+  const dialog = document.getElementById('modal-tutorial');
+  if (dialog && typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
+}
+
+function closeTutorial(markDone = true) {
+  if (markDone) markTutorialDone();
+  document.getElementById('modal-tutorial')?.close();
+}
+
+document.querySelectorAll('[data-open-tutorial]').forEach((button) => {
+    button.addEventListener('click', () => openTutorial(true));
+  });
+
+  document.getElementById('btn-tutorial-prev')?.addEventListener('click', () => {
+    if (tutorialStep > 0) {
+      tutorialStep -= 1;
+      renderTutorialStep();
+    }
+  });
+
+  document.getElementById('btn-tutorial-next')?.addEventListener('click', () => {
+    if (tutorialStep < TUTORIAL_STEPS.length - 1) {
+      tutorialStep += 1;
+      renderTutorialStep();
+    } else {
+      closeTutorial(true);
+    }
+  });
+
+  document.getElementById('btn-tutorial-skip')?.addEventListener('click', () => closeTutorial(true));
+  document.getElementById('btn-tutorial-close')?.addEventListener('click', () => closeTutorial(true));
+
+  openTutorial(false);

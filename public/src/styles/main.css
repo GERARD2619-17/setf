@@ -466,7 +466,109 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
   text-transform: capitalize;
 }
 
-@media (max-width: 520px) {
-  .dividend-metrics { grid-template-columns: 1fr; }
-  .dividend-projection-header input { width: 100%; }
+/* Tutorial guiado */
+.tutorial-entry-btn {
+  width: fit-content;
+  margin-top: 10px;
+}
+.home-hero .tutorial-entry-btn { grid-column: 1 / -1; }
+.tutorial-dialog { max-width: 520px; }
+.tutorial-modal-box { min-height: 330px; }
+.tutorial-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tutorial-close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.tutorial-progress {
+  height: 5px;
+  margin: 8px 0 18px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.tutorial-progress span {
+  display: block;
+  height: 100%;
+  width: 20%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.tutorial-step-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  font-size: 1.55rem;
+}
+.tutorial-modal-box h3 { margin: 14px 0 4px; }
+.tutorial-modal-box p { margin: 0; min-height: 48px; line-height: 1.55; }
+.tutorial-actions { justify-content: space-between; }
+.tutorial-actions #btn-tutorial-skip { margin-right: auto; }
+
+/* Guía educativa de portafolios */
+.portfolio-guide-card {
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.portfolio-guide-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.portfolio-guide-card summary::-webkit-details-marker { display: none; }
+.portfolio-guide-card summary div { display: flex; flex-direction: column; gap: 3px; }
+.portfolio-guide-chevron { color: var(--muted); font-size: 1.35rem; transition: transform 0.15s ease; }
+.portfolio-guide-card[open] .portfolio-guide-chevron { transform: rotate(90deg); }
+.portfolio-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 14px 14px;
+}
+.portfolio-profile {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 12px;
+}
+.portfolio-profile-icon { display: block; margin-bottom: 7px; font-size: 1.25rem; }
+.portfolio-profile h4 { margin: 0 0 6px; }
+.portfolio-profile p { margin: 0 0 8px; color: var(--muted); font-size: 0.78rem; }
+.portfolio-profile small { color: var(--text); font-size: 0.72rem; line-height: 1.35; }
+.portfolio-guide-disclaimer {
+  margin: 0 14px 14px;
+  padding: 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent-2) 8%, transparent);
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 700px) {
+  .portfolio-profile-grid { grid-template-columns: 1fr; }
+  .tutorial-actions { flex-wrap: wrap; }
 }
