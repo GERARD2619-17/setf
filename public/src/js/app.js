@@ -423,6 +423,75 @@ async function simularPortafolio(portfolioId, montoTotal) {
   };
 }
 
+function formatMovementMethod(t) {
+  const method = String(t.metodo || '').toLowerCase();
+  if (method === 'card' || method === 'tarjeta') {
+    return `Tarjeta •••• ${t.last4 || '----'}`;
+  }
+  const labels = { airtm: 'Airtm', ach: 'ACH', wire: 'Wire' };
+  return labels[method] || 'Método no indicado';
+}
+
+function formatMovementStatus(status) {
+  const normalized = String(status || 'completada').toLowerCase();
+  if (normalized === 'en_proceso' || normalized === 'en proceso' || normalized === 'pendiente') {
+    return { text: 'En proceso', className: 'processing' };
+  }
+  if (normalized === 'rechazada' || normalized === 'fallida') {
+    return { text: 'Rechazada', className: 'failed' };
+  }
+  return { text: 'Completada', className: 'completed' };
+}
+
+function formatShortReference(reference) {
+  const value = String(reference || '').trim();
+  if (!value) return 'Sin referencia';
+  const suffix = value.match(/(\d+)$/)?.[1];
+  return suffix ? suffix.slice(-5) : value.replace(/^SIM-[^-]+-?/i, '').slice(-5);
+}
+
+function formatMovementDate(date) {
+  if (!date) return 'Sin fecha';
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return 'Sin fecha';
+  return parsed.toLocaleString('es-SV', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function renderTransferMovement(t) {
+  const isDeposit = t.tipo === 'deposito';
+  const method = formatMovementMethod(t);
+  const title = `${isDeposit ? 'Depósito' : t.tipo === 'retiro' ? 'Retiro' : 'Transferencia'} · ${method}`;
+  const shortReference = formatShortReference(t.referenciaSimulada);
+  const amount = Number(isDeposit ? (t.montoNeto ?? t.montoBruto ?? t.monto) : (t.montoNeto ?? t.monto ?? 0));
+  const signedAmount = `${isDeposit ? '+' : '-'}${formatUsd(amount).replace(/^[$]/, '$')}`;
+  const status = formatMovementStatus(t.estado);
+  const technicalReference = t.referenciaSimulada || 'SIM-TRANSFER';
+
+  return `
+    <li class="broker-movement">
+      <div class="broker-movement-main">
+        <div class="broker-movement-left">
+          <strong class="broker-movement-title">${escapeHtml(title)}</strong>
+          <span class="broker-movement-meta">${escapeHtml(formatMovementDate(t.fecha))} · Ref. ${escapeHtml(shortReference)}</span>
+        </div>
+        <div class="broker-movement-right">
+          <strong class="broker-movement-amount ${isDeposit ? 'income' : 'expense'}">${signedAmount} USD</strong>
+          <span class="movement-status ${status.className}">${escapeHtml(status.text)}</span>
+        </div>
+      </div>
+      <details class="broker-movement-details">
+        <summary>Ver detalle</summary>
+        <div class="broker-movement-breakdown">
+          <span><b>Referencia:</b> <code title="${escapeHtml(technicalReference)}">${escapeHtml(technicalReference)}</code></span>
+          <span><b>Bruto:</b> ${formatUsd(t.montoBruto ?? t.monto ?? 0)} USD</span>
+          <span><b>Tarifa Hapi:</b> ${formatUsd(t.tarifaHapi || 0)} USD</span>
+          <span><b>Neto:</b> ${formatUsd(t.montoNeto ?? t.monto ?? 0)} USD</span>
+        </div>
+      </details>
+    </li>
+  `;
+}
+
 function renderHistorial() {
   const ul = document.getElementById('lista-historial');
   if (!ul) return;
@@ -433,26 +502,25 @@ function renderHistorial() {
   const ordenesItems = cachedOrders.map((o) => ({
     tipo: o.tipo || 'compra_simulada',
     etiqueta: o.tipo === 'compra_portafolio_simulada'
-      ? `Portafolio (${o.portfolioId || 'modelo'})`
+      ? 'Portafolio modelo'
       : o.tipo === 'venta_simulada' ? 'Venta simulada' : 'Compra simulada',
     titulo: o.etf,
-    detalle: `${Number(o.shares || 0).toFixed(4)} acc. @ ${formatUsd(o.precioUnitario || 0)} · Comisión estimada: ${formatUsd(o.comisionTotal || 0)}`,
+    detalle: `${Number(o.shares || 0).toFixed(4)} acc. @ ${formatUsd(o.precioUnitario || 0)} · Comisión: ${formatUsd(o.comisionTotal || 0)}`,
     monto: Number(o.monto || 0),
     fecha: o.fecha || '',
+    direccion: o.tipo === 'venta_simulada' ? 'income' : 'expense',
   }));
 
   const transferItems = cachedTransfers.map((t) => ({
     tipo: 'transferencia',
-    etiqueta: `${t.tipo === 'deposito' ? 'Depósito' : t.tipo === 'retiro' ? 'Retiro' : 'Transferencia'} (${t.estado || 'en_proceso'})`,
+    transfer: t,
     titulo: t.referenciaSimulada || 'SIM-TRANSFER',
-    detalle: `${t.metodo || 'método no indicado'} · ${t.plan || 'standard'} · ${t.cardLabel || 'Tarjeta'} •••• ${t.last4 || '----'} · Bruto: ${formatUsd(t.montoBruto ?? t.monto ?? 0)} · Tarifa Hapi: ${formatUsd(t.tarifaHapi || 0)} · Neto: ${formatUsd(t.montoNeto ?? t.monto ?? 0)}`,
-    monto: Number(t.tipo === 'deposito' ? (t.montoNeto ?? t.montoBruto ?? t.monto) : (t.montoNeto ?? t.monto ?? 0)),
     fecha: t.fecha || '',
   }));
 
   const combinados = [...ordenesItems, ...transferItems]
     .filter((item) => tipoFiltro === 'ALL' || item.tipo === tipoFiltro)
-    .filter((item) => !query || item.titulo.toUpperCase().includes(query) || item.etiqueta.toUpperCase().includes(query))
+    .filter((item) => !query || item.titulo.toUpperCase().includes(query) || (item.etiqueta || '').toUpperCase().includes(query))
     .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 
   if (!combinados.length) {
@@ -462,14 +530,22 @@ function renderHistorial() {
 
   ul.innerHTML = combinados
     .map((item) => {
-      const fechaTexto = item.fecha ? new Date(item.fecha).toLocaleString('es-SV') : 'Sin fecha';
+      if (item.tipo === 'transferencia') return renderTransferMovement(item.transfer);
+
+      const fechaTexto = formatMovementDate(item.fecha);
+      const sign = item.direccion === 'income' ? '+' : '-';
       return `
-        <li>
-          <div>
-            <strong>${escapeHtml(item.titulo)}</strong> — <span class="muted">${escapeHtml(item.etiqueta)}</span>
-            <span class="history-meta">${escapeHtml(item.detalle)} · ${escapeHtml(fechaTexto)}</span>
+        <li class="broker-movement">
+          <div class="broker-movement-main">
+            <div class="broker-movement-left">
+              <strong class="broker-movement-title">${escapeHtml(item.etiqueta)} · ${escapeHtml(item.titulo)}</strong>
+              <span class="broker-movement-meta">${escapeHtml(item.detalle)} · ${escapeHtml(fechaTexto)}</span>
+            </div>
+            <div class="broker-movement-right">
+              <strong class="broker-movement-amount ${item.direccion}">${sign}${formatUsd(item.monto)} USD</strong>
+              <span class="movement-status completed">Completada</span>
+            </div>
           </div>
-          <strong>$${item.monto.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</strong>
         </li>
       `;
     })
@@ -590,11 +666,8 @@ async function cargarListas() {
       ul.innerHTML = cachedTransfers
         .slice()
         .reverse()
-        .map(
-          (t) =>
-            `<li><span>${t.referenciaSimulada}: Neto ${formatUsd(t.montoNeto ?? t.monto ?? 0)} USD</span><span class="muted">${t.estado}</span></li>`
-        )
-        .join('');
+        .map(renderTransferMovement)
+        .join('') || '<li class="muted">Sin movimientos aún.</li>';
     }
     renderHistorial();
   };
