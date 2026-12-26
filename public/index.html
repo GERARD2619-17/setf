@@ -251,6 +251,24 @@
                 <canvas id="portfolio-donut" width="220" height="220" aria-label="Distribución del portafolio"></canvas>
                 <ul id="lista-portafolio" class="list"></ul>
               </div>
+
+              <section class="dividend-projection" aria-labelledby="dividend-projection-title">
+                <div class="dividend-projection-header">
+                  <div>
+                    <h3 id="dividend-projection-title">Proyección educativa por dividendos</h3>
+                    <p class="muted">Basada en tus posiciones simuladas y rendimientos estimados.</p>
+                  </div>
+                  <label for="input-aporte-mensual">Aporte mensual simulado
+                    <input type="number" id="input-aporte-mensual" min="0" step="25" value="0" />
+                  </label>
+                </div>
+                <div class="dividend-metrics">
+                  <div><span class="muted">Ingreso anual estimado</span><strong id="dividend-annual">$0.00 USD</strong></div>
+                  <div><span class="muted">Promedio mensual</span><strong id="dividend-monthly">$0.00 USD</strong></div>
+                  <div><span class="muted">Equivalente quincenal</span><strong id="dividend-biweekly">$0.00 USD</strong></div>
+                </div>
+                <p class="dividend-disclaimer">Estimación ilustrativa: los dividendos reales suelen pagarse trimestralmente, no están garantizados y esta simulación no incluye retenciones fiscales ni variación del precio de los activos.</p>
+              </section>
             </div>
           </section>
 
@@ -258,6 +276,7 @@
           <section id="view-orden" class="view">
             <div class="card">
               <h2>Simulador de Orden</h2>
+              <p class="data-variability-note">Las cotizaciones provienen de Finnhub y pueden variar frente a Hapi por cierre, feriados, horario 24x5 o diferencias del proveedor de datos.</p>
               <form id="form-orden">
                 <label for="select-tipo-orden">Operación</label>
                 <select id="select-tipo-orden">
@@ -273,6 +292,10 @@
                   <option value="AAPL">AAPL (Apple Inc.)</option>
                   <option value="TSLA">TSLA (Tesla Inc.)</option>
                   <option value="VTI">VTI (Total Market)</option>
+                  <option value="KO">KO (Coca-Cola)</option>
+                  <option value="SCHD">SCHD (Dividendos EEUU)</option>
+                  <option value="PG">PG (Procter &amp; Gamble)</option>
+                  <option value="PEP">PEP (PepsiCo)</option>
                   <option value="BUYO">BUYO</option>
                   <option value="KF">KF</option>
                   <option value="NIVF">NIVF</option>
@@ -385,6 +408,7 @@
             </div>
 
             <p class="muted watchlist-updated-at" id="watchlist-updated-at" aria-live="polite">Cotizaciones en espera</p>
+            <p class="data-variability-note">Fuente: Finnhub. Las cotizaciones pueden variar frente a Hapi por horario, feriados, cierre o proveedor.</p>
             <ul id="watchlist-items" class="watchlist"></ul>
             <button type="button" class="btn-link see-more-center" id="btn-toggle-watchlist">Ver más</button>
           </div>

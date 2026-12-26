@@ -252,6 +252,7 @@ function renderBrowse(filterText = '') {
                 <div>
                   <strong>${item.ticker}</strong>
                   <div class="muted">${item.name}</div>
+                  <div class="asset-tier-label">${escapeHtml(item.tier || 'inicial')} · ${escapeHtml(item.dividendFrequency || 'Sin dato')}</div>
                 </div>
               </div>
               <div class="thematic-right">
@@ -303,7 +304,11 @@ function openPortfolioModal(portfolioId) {
     const allocs = portfolio.allocations.map((a) => `${a.ticker} ${Math.round(a.weight * 100)}%`).join(' · ');
     desc.textContent = `${portfolio.description || portfolio.author} (${allocs})`;
   }
-  if (input) input.value = '1000';
+  if (input) {
+    const suggestedMinimum = Number(portfolio.suggestedMinimum || 25);
+    input.min = String(suggestedMinimum);
+    input.value = String(suggestedMinimum);
+  }
 
   if (typeof dialog.showModal === 'function') {
     dialog.showModal();
@@ -325,7 +330,7 @@ function renderThematicPortfolios() {
       const isUp = p.returnPct >= 0;
       const sign = isUp ? '+' : '';
       const tickersText = p.allocations.map((a) => `${a.ticker} ${Math.round(a.weight * 100)}%`).join(' · ');
-      const tag = p.category === 'nichos' ? 'Nicho' : 'Clásico';
+      const tag = p.startHere ? 'Empezar aquí' : (p.category === 'nichos' ? 'Nicho' : 'Clásico');
       return `
         <button type="button" class="thematic-item clickable" data-open-portfolio="${p.id}">
           <div class="thematic-left">
@@ -363,6 +368,9 @@ function renderInvestorPortfolios() {
     'bogle-three-fund': 'Jack Bogle',
     'dalio-all-weather': 'Ray Dalio',
     'growth-momentum': 'Peter Lynch',
+    'empezar-aqui': 'Aprendizaje gradual',
+    'lynch-growth': 'Peter Lynch',
+    'income-dividendos': 'Ingresos y calidad',
   };
 
   grid.innerHTML = THEMATIC_PORTFOLIOS
@@ -617,6 +625,7 @@ function renderPortafolio(ordenes = cachedOrders) {
   }
 
   drawDonutChart(entries.map((p) => [p.ticker, p]), total);
+  renderDividendProjection(ordenes);
 
   if (!entries.length) {
     ul.innerHTML = '<li class="muted">Aún no tienes posiciones simuladas.</li>';
@@ -1223,3 +1232,37 @@ async function submitBalanceMovement(event) {
     }
   }
 }
+
+function renderDividendProjection(ordenes = cachedOrders) {
+  const annualEl = document.getElementById('dividend-annual');
+  const monthlyEl = document.getElementById('dividend-monthly');
+  const biweeklyEl = document.getElementById('dividend-biweekly');
+  const contributionEl = document.getElementById('input-aporte-mensual');
+  if (!annualEl || !monthlyEl || !biweeklyEl) return;
+
+  const positions = buildPositions(ordenes);
+  let positionValue = 0;
+  let annualDividend = 0;
+
+  Object.values(positions).forEach((position) => {
+    if (position.amount <= 0) return;
+    const asset = typeof getMarketQuote === 'function' ? getMarketQuote(position.ticker) : null;
+    const yieldPct = Number(asset?.dividendYieldPct || 0);
+    positionValue += position.amount;
+    annualDividend += position.amount * (yieldPct / 100);
+  });
+
+  const monthlyContribution = Math.max(0, Number(contributionEl?.value || 0));
+  let projectedYieldPct = 0;
+  if (positionValue > 0) projectedYieldPct = (annualDividend / positionValue) * 100;
+  const contributionAnnualDividend = monthlyContribution * 12 * (projectedYieldPct / 100);
+  const estimatedAnnual = annualDividend + contributionAnnualDividend;
+
+  annualEl.textContent = `${formatUsd(estimatedAnnual)} USD`;
+  monthlyEl.textContent = `${formatUsd(estimatedAnnual / 12)} USD`;
+  biweeklyEl.textContent = `${formatUsd(estimatedAnnual / 26)} USD`;
+}
+
+document.getElementById('input-aporte-mensual')?.addEventListener('input', () => {
+    renderDividendProjection(cachedOrders);
+  });

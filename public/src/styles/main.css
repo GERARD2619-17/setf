@@ -393,3 +393,80 @@ form input, form select, .filter-bar input, .filter-bar select { background: var
   .content-grid { max-width: 1440px; margin-inline: auto; }
   .side-nav button { min-height: 44px; }
 }
+
+/* Nota educativa de fuentes de cotización */
+.data-variability-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent-2);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent-2) 8%, transparent);
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.watchlist-card .data-variability-note { margin-top: 10px; }
+
+/* Proyección educativa por dividendos */
+.dividend-projection {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.dividend-projection-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dividend-projection-header h3 { margin: 0 0 4px; }
+.dividend-projection-header label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.dividend-projection-header input {
+  width: 160px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+.dividend-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.dividend-metrics div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.dividend-metrics strong { color: var(--up); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.dividend-disclaimer {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.asset-tier-label {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  text-transform: capitalize;
+}
+
+@media (max-width: 520px) {
+  .dividend-metrics { grid-template-columns: 1fr; }
+  .dividend-projection-header input { width: 100%; }
+}
