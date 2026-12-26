@@ -656,6 +656,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('form-balance')?.addEventListener('submit', submitBalanceMovement);
+  document.getElementById('btn-cancel-balance')?.addEventListener('click', () => {
+    document.getElementById('modal-balance-operation')?.close();
+  });
   document.getElementById('select-balance-operation')?.addEventListener('change', () => {
     updateBalanceMethodOptions();
     updateFundingCardLabel();
@@ -1040,7 +1043,7 @@ function updateBalancePreview() {
     <p>Monto ingresado: <strong>${formatUsd(amount)}</strong></p>
     <p>Tarifa Hapi (${method}): <strong>-${formatUsd(fee)}</strong></p>
     <p>Neto ${type === 'deposito' ? 'acreditado' : 'recibido'}: <strong>${formatUsd(net)}</strong></p>
-    <p>Impacto en poder de compra: <strong>${type === 'deposito' ? '+' : '-'}${formatUsd(type === 'deposito' ? Math.max(net, 0) : amount)}</strong></p>
+    <p>Impacto en poder de compra: <strong>${type === 'deposito' ? '+' : '-'}${formatUsd(Math.max(net, 0))}</strong></p>
   `;
   if (warning) {
     const outsideCardRange = type === 'deposito' && method === 'card' && (amount < 5 || amount > 10_000);
@@ -1052,14 +1055,20 @@ function updateBalancePreview() {
   if (error && net >= 0) error.hidden = true;
 }
 
-function openBalanceForm(type) {
-  activarVista('view-tarjeta');
+async function openBalanceForm(type) {
   const operation = document.getElementById('select-balance-operation');
   if (operation) operation.value = type;
   updateBalanceMethodOptions();
   updateFundingCardLabel();
   updateBalancePreview();
-  document.getElementById('input-balance-amount')?.focus();
+  try {
+    await refreshFundingCardOptions(document.getElementById('select-funding-card')?.value);
+    const dialog = document.getElementById('modal-balance-operation');
+    if (dialog && !dialog.open) dialog.showModal();
+    document.getElementById('input-balance-amount')?.focus();
+  } catch (error) {
+    showToast(error.message || 'No se pudieron cargar las tarjetas simuladas.');
+  }
 }
 
 function getOrderFeeDetails(side, amount, shares) {
@@ -1132,6 +1141,7 @@ async function submitBalanceMovement(event) {
     cachedBalance = result.buyingPower;
     await cargarListas();
     await Promise.all([updateBuyingPower(), refreshVaultCards(), refreshFundingCardOptions(cardId)]);
+    document.getElementById('modal-balance-operation')?.close();
     showToast(`${type === 'retiro' ? 'Retiro' : 'Depósito'} ${method} confirmado. Neto: ${formatUsd(net)}; tarifa Hapi: ${formatUsd(fee)}. Poder de compra: ${formatUsd(cachedBalance)} USD.`);
   } catch (error) {
     if (errorEl) {

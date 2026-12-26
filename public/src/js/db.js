@@ -1,5 +1,5 @@
 const DB_NAME = 'fintech_sandbox_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const SIM_ACCOUNT_ID = 'sim-buying-power';
 const DEFAULT_VAULT_CARD_ID = 'sim-card-4821';
 const INITIAL_VAULT_BALANCE = 50_000_000;
@@ -24,6 +24,23 @@ function openDB() {
       }
       if (!db.objectStoreNames.contains('alertas_precio')) {
         db.createObjectStore('alertas_precio', { keyPath: 'id', autoIncrement: true });
+      }
+
+      if (e.oldVersion < 3 && db.objectStoreNames.contains('virtual_cards')) {
+        const accounts = e.target.transaction.objectStore('virtual_cards');
+        const cursorRequest = accounts.openCursor();
+        cursorRequest.onsuccess = (cursorEvent) => {
+          const cursor = cursorEvent.target.result;
+          if (!cursor) return;
+          const account = cursor.value;
+          const savedPower = Number(account.buyingPower ?? account.balance);
+          if ([SIM_ACCOUNT_ID, DEFAULT_VAULT_CARD_ID].includes(account.id) && savedPower === INITIAL_VAULT_BALANCE) {
+            account.buyingPower = INITIAL_BUYING_POWER;
+            if ('balance' in account) account.balance = INITIAL_BUYING_POWER;
+            cursor.update(account);
+          }
+          cursor.continue();
+        };
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -84,6 +101,10 @@ async function registerEtfSimulatorCard() {
         balanceHidden: true,
         createdAt: new Date().toISOString(),
       };
+      if (!Number.isFinite(Number(defaultCard.vaultBalance))) {
+        defaultCard.vaultBalance = Number(defaultCard.balance ?? INITIAL_VAULT_BALANCE);
+      }
+      defaultCard.balanceHidden = defaultCard.balanceHidden !== false;
       cardReady = true;
       finishIfReady();
     };
@@ -196,25 +217,25 @@ async function applyBalanceMovement(tipo, monto, desglose = {}) {
 
       const buyingPower = Number(account.buyingPower ?? INITIAL_BUYING_POWER);
       const vaultBalance = Number(vaultCard.vaultBalance || 0);
+      const tarifaHapi = Number(desglose.tarifaHapi || 0);
+      const montoNeto = Number(desglose.montoNeto ?? amount - tarifaHapi);
+      if (!Number.isFinite(tarifaHapi) || tarifaHapi < 0 || !Number.isFinite(montoNeto) || montoNeto < 0 || montoNeto > amount) {
+        operationError = new Error('La tarifa produce un monto neto no válido.');
+        tx.abort();
+        return;
+      }
       if (tipo === 'deposito' && amount > vaultBalance) {
         operationError = new Error(`Saldo privado insuficiente en ${vaultCard.label} •••• ${vaultCard.last4}.`);
         tx.abort();
         return;
       }
-      if (tipo === 'retiro' && amount > buyingPower) {
-        operationError = new Error('El monto del retiro supera tu poder de compra disponible.');
+      if (tipo === 'retiro' && montoNeto > buyingPower) {
+        operationError = new Error('El monto neto del retiro supera tu poder de compra disponible.');
         tx.abort();
         return;
       }
 
-      const tarifaHapi = Number(desglose.tarifaHapi || 0);
-      const montoNeto = Number(desglose.montoNeto ?? amount - tarifaHapi);
-      if (!Number.isFinite(tarifaHapi) || tarifaHapi < 0 || !Number.isFinite(montoNeto) || montoNeto < 0) {
-        operationError = new Error('La tarifa produce un monto neto no válido.');
-        tx.abort();
-        return;
-      }
-      const nextBuyingPower = Number((buyingPower + (tipo === 'deposito' ? montoNeto : -amount)).toFixed(2));
+      const nextBuyingPower = Number((buyingPower + (tipo === 'deposito' ? montoNeto : -montoNeto)).toFixed(2));
       const nextVaultBalance = Number((vaultBalance + (tipo === 'deposito' ? -amount : montoNeto)).toFixed(2));
       const transfer = {
         ...desglose,
