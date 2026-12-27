@@ -275,3 +275,98 @@ async function applyBalanceMovement(tipo, monto, desglose = {}) {
     tx.onerror = () => reject(operationError || tx.error || new Error('No se pudo guardar la operación.'));
   });
 }
+
+function commitSimulatedOrders({ orders, buyingPowerChange, requiredBuyingPower = 0 }) {
+  return openDB().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(['virtual_cards', 'ordenes_simuladas'], 'readwrite');
+    const accounts = tx.objectStore('virtual_cards');
+    const orderStore = tx.objectStore('ordenes_simuladas');
+    let result;
+    let operationError;
+
+    accounts.get(SIM_ACCOUNT_ID).onsuccess = (event) => {
+      const account = event.target.result || {
+        id: SIM_ACCOUNT_ID,
+        buyingPower: INITIAL_BUYING_POWER,
+        currency: 'USD',
+      };
+      const buyingPower = Number(account.buyingPower ?? INITIAL_BUYING_POWER);
+      if (buyingPower < requiredBuyingPower) {
+        const missing = Number((requiredBuyingPower - buyingPower).toFixed(2));
+        operationError = new Error(`Fondos insuficientes: faltan $${missing.toFixed(2)} USD para completar la operación.`);
+        tx.abort();
+        return;
+      }
+
+      const nextBuyingPower = Number((buyingPower + buyingPowerChange).toFixed(2));
+      const now = new Date().toISOString();
+      accounts.put({ ...account, id: SIM_ACCOUNT_ID, buyingPower: nextBuyingPower, currency: 'USD', updatedAt: now });
+      orders.forEach((order) => orderStore.add({ ...order, fecha: order.fecha || now }));
+      result = { buyingPower: nextBuyingPower };
+    };
+
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(operationError || tx.error || new Error('No se pudo guardar la operación simulada.'));
+    tx.onerror = () => reject(operationError || tx.error || new Error('No se pudo guardar la operación simulada.'));
+  }));
+}
+
+async function executeSimulatedOrder({
+  etf,
+  monto,
+  precioUnitario,
+  shares,
+  side,
+  clearing = 0,
+  sec = 0,
+  finraTaf = 0,
+  comisionTotal = 0,
+  portfolioId,
+}) {
+  const amount = Number(monto);
+  const fee = Number(comisionTotal);
+  if (!['buy', 'sell'].includes(side) || !String(etf || '').trim() || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(fee) || fee < 0) {
+    throw new Error('La orden simulada contiene datos no válidos.');
+  }
+
+  const order = {
+    etf,
+    monto: amount,
+    precioUnitario: Number(precioUnitario),
+    shares: Number(shares),
+    side,
+    clearing: Number(clearing) || 0,
+    sec: Number(sec) || 0,
+    finraTaf: Number(finraTaf) || 0,
+    comisionTotal: fee,
+    ...(portfolioId ? { portfolioId } : {}),
+    tipo: side === 'sell' ? 'venta_simulada' : 'compra_simulada',
+  };
+  const costOrCredit = side === 'buy' ? amount + fee : Math.max(0, amount - fee);
+  return commitSimulatedOrders({
+    orders: [order],
+    buyingPowerChange: side === 'buy' ? -costOrCredit : costOrCredit,
+    requiredBuyingPower: side === 'buy' ? costOrCredit : 0,
+  });
+}
+
+async function executeSimulatedPortfolio({ portfolioId, montoTotal, orders }) {
+  const total = Number(montoTotal);
+  if (!portfolioId || !Array.isArray(orders) || !orders.length || !Number.isFinite(total) || total <= 0) {
+    throw new Error('El portafolio simulado contiene datos no válidos.');
+  }
+
+  const now = new Date().toISOString();
+  const simulatedOrders = orders.map((order) => ({
+    ...order,
+    side: 'buy',
+    portfolioId,
+    tipo: 'compra_portafolio_simulada',
+    fecha: now,
+  }));
+  return commitSimulatedOrders({
+    orders: simulatedOrders,
+    buyingPowerChange: -total,
+    requiredBuyingPower: total,
+  });
+}

@@ -402,33 +402,32 @@ async function simularPortafolio(portfolioId, montoTotal) {
   const portfolio = THEMATIC_PORTFOLIOS.find((p) => p.id === portfolioId);
   if (!portfolio || !Number.isFinite(montoTotal) || montoTotal <= 0) return;
 
-  const db = await openDB();
-  const tx = db.transaction('ordenes_simuladas', 'readwrite');
-  const store = tx.objectStore('ordenes_simuladas');
-  const now = new Date().toISOString();
+  const buyingPower = await getSimulatorBalance();
+  if (buyingPower < montoTotal) {
+    const missing = Number((montoTotal - buyingPower).toFixed(2));
+    throw new Error(`Fondos insuficientes: faltan ${formatUsd(missing)} USD para simular el portafolio.`);
+  }
 
-  portfolio.allocations.forEach((alloc) => {
+  const orders = portfolio.allocations.map((alloc) => {
     const monto = +(montoTotal * alloc.weight).toFixed(2);
     const quote = getMarketQuote(alloc.ticker);
     const shares = +(monto / quote.currentPrice).toFixed(6);
-    store.add({
+    return {
       etf: alloc.ticker,
       monto,
       precioUnitario: quote.currentPrice,
       shares,
-      portfolioId: portfolio.id,
-      fecha: now,
-      tipo: 'compra_portafolio_simulada',
-    });
+    };
   });
 
-  tx.oncomplete = () => {
-    const fb = document.getElementById('portfolio-sim-feedback');
-    if (fb) {
-      fb.textContent = `Portafolio "${portfolio.name}" simulado ($${montoTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD repartidos).`;
-    }
-    cargarListas();
-  };
+  const result = await executeSimulatedPortfolio({ portfolioId: portfolio.id, montoTotal, orders });
+  await updateBuyingPower();
+  await cargarListas();
+  const feedback = `Portafolio "${portfolio.name}" simulado (${formatUsd(montoTotal)} USD repartidos). Poder de compra: ${formatUsd(result.buyingPower)} USD.`;
+  const fb = document.getElementById('portfolio-sim-feedback');
+  if (fb) fb.textContent = feedback;
+  showToast(feedback);
+  return result;
 }
 
 function formatMovementMethod(t) {
@@ -646,40 +645,37 @@ function renderPortafolio(ordenes = cachedOrders) {
 async function cargarListas() {
   if (typeof openDB !== 'function') return;
   const db = await openDB();
+  const readAll = (storeName) => new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const request = tx.objectStore(storeName).getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+  [cachedOrders, cachedTransfers] = await Promise.all([
+    readAll('ordenes_simuladas'),
+    readAll('transferencias_tarjeta'),
+  ]);
 
-  const tx1 = db.transaction('ordenes_simuladas', 'readonly');
-  tx1.objectStore('ordenes_simuladas').getAll().onsuccess = (e) => {
-    cachedOrders = e.target.result || [];
-    const ul = document.getElementById('lista-ordenes');
-    if (ul) {
-      ul.innerHTML =
-        cachedOrders
-          .slice()
-          .reverse()
-          .slice(0, 5)
-          .map(
-            (o) =>
-              `<li><span><strong>${o.etf}</strong> — $${Number(o.monto).toFixed(2)} USD</span><span class="muted">Simulado</span></li>`
-          )
-          .join('') || '<li class="muted">Sin órdenes aún.</li>';
-    }
-    renderPortafolio(cachedOrders);
-    renderHistorial();
-  };
-
-  const tx2 = db.transaction('transferencias_tarjeta', 'readonly');
-  tx2.objectStore('transferencias_tarjeta').getAll().onsuccess = (e) => {
-    cachedTransfers = e.target.result || [];
-    const ul = document.getElementById('lista-transferencias');
-    if (ul) {
-      ul.innerHTML = cachedTransfers
-        .slice()
-        .reverse()
-        .map(renderTransferMovement)
-        .join('') || '<li class="muted">Sin movimientos aún.</li>';
-    }
-    renderHistorial();
-  };
+  const orderList = document.getElementById('lista-ordenes');
+  if (orderList) {
+    orderList.innerHTML = cachedOrders
+      .slice()
+      .reverse()
+      .slice(0, 5)
+      .map((order) => `<li><span><strong>${order.etf}</strong> — $${Number(order.monto).toFixed(2)} USD</span><span class="muted">Simulado</span></li>`)
+      .join('') || '<li class="muted">Sin órdenes aún.</li>';
+  }
+  const transferList = document.getElementById('lista-transferencias');
+  if (transferList) {
+    transferList.innerHTML = cachedTransfers
+      .slice()
+      .reverse()
+      .map(renderTransferMovement)
+      .join('') || '<li class="muted">Sin movimientos aún.</li>';
+  }
+  renderPortafolio(cachedOrders);
+  renderHistorial();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -859,10 +855,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('form-portfolio-sim')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const monto = parseFloat(document.getElementById('input-portfolio-monto')?.value || '0');
-    if (selectedPortfolioId && monto > 0) {
-      await simularPortafolio(selectedPortfolioId, monto);
+    try {
+      if (selectedPortfolioId && monto > 0) {
+        await simularPortafolio(selectedPortfolioId, monto);
+        dialog?.close();
+      }
+    } catch (error) {
+      const feedback = document.getElementById('portfolio-sim-feedback');
+      if (feedback) feedback.textContent = error.message || 'No se pudo simular el portafolio.';
+      showToast(error.message || 'No se pudo simular el portafolio.');
     }
-    dialog?.close();
   });
 
   document.getElementById('form-orden')?.addEventListener('submit', async (e) => {
@@ -873,6 +875,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const quote = getMarketQuote(etf);
     const fb = document.getElementById('orden-feedback');
 
+    if (!Number.isFinite(monto) || monto <= 0) {
+      if (fb) fb.textContent = 'Ingresa un monto válido mayor que cero.';
+      return;
+    }
     if (!quote || quote.currentPrice <= 0) {
       if (fb) fb.textContent = `No se puede simular compra de ${etf}: precio actual inválido ($0.00).`;
       return;
@@ -884,27 +890,27 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const feeDetails = getOrderFeeDetails(side, monto, shares);
-
-    const db = await openDB();
-    const tx = db.transaction('ordenes_simuladas', 'readwrite');
-    tx.objectStore('ordenes_simuladas').add({
-      etf,
-      monto,
-      precioUnitario: quote.currentPrice,
-      shares,
-      side,
-      clearing: feeDetails.clearing,
-      sec: feeDetails.sec,
-      finraTaf: feeDetails.finraTaf,
-      comisionTotal: feeDetails.total,
-      fecha: new Date().toISOString(),
-      tipo: side === 'sell' ? 'venta_simulada' : 'compra_simulada',
-    });
-
-    tx.oncomplete = () => {
-      if (fb) fb.textContent = `${side === 'sell' ? 'Venta' : 'Compra'} simulada de ${etf} registrada por ${formatUsd(monto)}; comisiones estimadas: ${formatUsd(feeDetails.total)}.`;
-      cargarListas();
-    };
+    try {
+      const result = await executeSimulatedOrder({
+        etf,
+        monto,
+        precioUnitario: quote.currentPrice,
+        shares,
+        side,
+        clearing: feeDetails.clearing,
+        sec: feeDetails.sec,
+        finraTaf: feeDetails.finraTaf,
+        comisionTotal: feeDetails.total,
+      });
+      await updateBuyingPower();
+      await cargarListas();
+      const feedback = `${side === 'sell' ? 'Venta' : 'Compra'} simulada de ${etf} registrada. Poder de compra: ${formatUsd(result.buyingPower)} USD.`;
+      if (fb) fb.textContent = `${feedback} Comisiones estimadas: ${formatUsd(feeDetails.total)}.`;
+      showToast(feedback);
+    } catch (error) {
+      if (fb) fb.textContent = error.message || 'No se pudo ejecutar la orden simulada.';
+      showToast(error.message || 'No se pudo ejecutar la orden simulada.');
+    }
   });
 
   ['select-tipo-orden', 'select-etf', 'input-monto', 'select-plan-orden', 'check-24x5'].forEach((id) => {
@@ -1021,6 +1027,7 @@ async function updateBuyingPower() {
   if (balanceEl) balanceEl.textContent = balanceLabel;
   if (cardBalance) cardBalance.textContent = `${formatUsd(cachedBalance)} USD SIMULADOS`;
   updateBalancePreview();
+  updateOrderFeePreview();
 }
 
 async function refreshVaultCards() {
@@ -1178,14 +1185,26 @@ function updateOrderFeePreview() {
     preview.innerHTML = '<p>Ingresa un monto válido para estimar las comisiones.</p>';
     return;
   }
-  const shares = amount / quote.currentPrice;
+  const shares = +(amount / quote.currentPrice).toFixed(6);
   const fees = getOrderFeeDetails(side, amount, shares);
+  const feeTotal = Number(fees.total || 0);
+  const amountAfterFees = side === 'sell' ? Math.max(0, amount - feeTotal) : amount + feeTotal;
+  const estimatedBuyingPower = side === 'sell'
+    ? cachedBalance + amountAfterFees
+    : cachedBalance - amountAfterFees;
+  const insufficientFunds = side === 'buy' && cachedBalance < amountAfterFees;
+  const receivedEstimate = side === 'sell'
+    ? `+${formatUsd(amountAfterFees)} USD`
+    : `${(shares).toFixed(6)} acciones de ${escapeHtml(ticker)}`;
   preview.innerHTML = `
     <p>Clearing: <strong>${formatUsd(fees.clearing)}</strong></p>
     <p>SEC: <strong>${formatUsd(fees.sec)}</strong></p>
     <p>FINRA TAF: <strong>${formatUsd(fees.finraTaf)}</strong></p>
-    <p>Comisión estimada total: <strong>${formatUsd(fees.total)}</strong></p>
-    <p>Neto estimado ${side === 'sell' ? 'a recibir' : 'invertido'}: <strong>${formatUsd(Math.max(0, amount - fees.total))}</strong> · ${shares.toFixed(6)} acciones</p>
+    <p>Comisión estimada total: <strong>${formatUsd(feeTotal)}</strong></p>
+    <p>Recibes (estimado): <strong>${receivedEstimate}</strong></p>
+    <p>Total a ${side === 'sell' ? 'acreditar' : 'descontar'}: <strong>${formatUsd(amountAfterFees)} USD</strong></p>
+    <p>Poder de compra actual → estimado después de la orden: <strong>${formatUsd(cachedBalance)} → ${formatUsd(estimatedBuyingPower)} USD</strong></p>
+    ${insufficientFunds ? `<p class="pct-down"><strong>Fondos insuficientes: faltan ${formatUsd(amountAfterFees - cachedBalance)} USD.</strong></p>` : ''}
   `;
 }
 
