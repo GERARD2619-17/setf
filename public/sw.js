@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sim-etf-v21';
+const CACHE_NAME = 'sim-etf-v22';
 const APP_SHELL = [
   '/',
   '/index.html',

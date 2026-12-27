@@ -15,10 +15,13 @@ const MARKET_CATEGORIES = [
 
 const MARKET_ASSETS = [
   { ticker: 'SPY', name: 'SPDR S&P 500 ETF', category: 'popular', tier: 'inicial', currentPrice: 731.35, changeAbs: 3.96, changePct: 0.54, dividendYieldPct: 1.15, dividendFrequency: 'Trimestral', color: '#111827' },
-  { ticker: 'QQQ', name: 'Invesco QQQ Trust', category: 'ai', tier: 'crecimiento', currentPrice: 677.19, changeAbs: 0.48, changePct: 0.07, dividendYieldPct: 0.55, dividendFrequency: 'Trimestral', color: '#2563eb' },
+  { ticker: 'QQQ', name: 'Invesco QQQ Trust', category: 'ai', categories: ['ai', 'technology'], tier: 'crecimiento', currentPrice: 677.19, changeAbs: 0.48, changePct: 0.07, dividendYieldPct: 0.55, dividendFrequency: 'Trimestral', color: '#2563eb' },
   { ticker: 'VOO', name: 'Vanguard S&P 500 ETF', category: 'dividends', tier: 'inicial', currentPrice: 672.45, changeAbs: 3.79, changePct: 0.56, dividendYieldPct: 1.25, dividendFrequency: 'Trimestral', color: '#b91c1c' },
-  { ticker: 'AAPL', name: 'Apple Inc.', category: 'ai', tier: 'inversionistas', currentPrice: 342.43, changeAbs: 4.67, changePct: 1.38, dividendYieldPct: 0.40, dividendFrequency: 'Trimestral', color: '#111827' },
-  { ticker: 'TSLA', name: 'Tesla Inc.', category: 'energy', tier: 'crecimiento', currentPrice: 392.10, changeAbs: -1.22, changePct: -0.31, dividendYieldPct: 0, dividendFrequency: 'Sin dividendos estimados', color: '#dc2626' },
+  { ticker: 'AAPL', name: 'Apple Inc.', category: 'ai', categories: ['ai', 'technology'], tier: 'inversionistas', currentPrice: 342.43, changeAbs: 4.67, changePct: 1.38, dividendYieldPct: 0.40, dividendFrequency: 'Trimestral', color: '#111827' },
+  { ticker: 'TSLA', name: 'Tesla Inc.', category: 'energy', categories: ['ai', 'energy'], tier: 'crecimiento', currentPrice: 392.10, changeAbs: -1.22, changePct: -0.31, dividendYieldPct: 0, dividendFrequency: 'Sin dividendos estimados', color: '#dc2626' },
+  { ticker: 'AMZN', name: 'Amazon.com Inc.', category: 'technology', categories: ['ai', 'technology'], tier: 'crecimiento', currentPrice: 232.00, changeAbs: -1.12, changePct: -0.48, dividendYieldPct: 0, dividendFrequency: 'Sin dividendos estimados', color: '#f59e0b' },
+  { ticker: 'GOOG', name: 'Alphabet Inc. (Google)', category: 'technology', categories: ['ai', 'technology'], tier: 'crecimiento', currentPrice: 312.00, changeAbs: 1.45, changePct: 0.47, dividendYieldPct: 0.25, dividendFrequency: 'Trimestral', color: '#4285f4' },
+  { ticker: 'PLTR', name: 'Palantir Technologies Inc.', category: 'technology', categories: ['ai', 'technology'], tier: 'crecimiento', currentPrice: 174.00, changeAbs: -2.35, changePct: -1.33, dividendYieldPct: 0, dividendFrequency: 'Sin dividendos estimados', color: '#111827' },
   { ticker: 'VTI', name: 'Vanguard Total Stock Market', category: 'nichos', tier: 'inicial', currentPrice: 289.10, changeAbs: 1.25, changePct: 0.43, dividendYieldPct: 1.30, dividendFrequency: 'Trimestral', color: '#059669' },
   { ticker: 'KO', name: 'Coca-Cola', category: 'dividends', tier: 'dividendos', currentPrice: 70.20, changeAbs: 0.35, changePct: 0.50, dividendYieldPct: 2.90, dividendFrequency: 'Trimestral', color: '#dc2626' },
   { ticker: 'SCHD', name: 'Schwab U.S. Dividend Equity ETF', category: 'dividends', tier: 'dividendos', currentPrice: 27.80, changeAbs: 0.11, changePct: 0.40, dividendYieldPct: 3.45, dividendFrequency: 'Trimestral', color: '#1d4ed8' },
@@ -31,11 +34,11 @@ const MARKET_ASSETS = [
   { ticker: 'FBLG', name: 'FBLG', category: 'crypto', tier: 'crecimiento', currentPrice: 0.0402, changeAbs: 0.00, changePct: 2.81, dividendYieldPct: 0, dividendFrequency: 'No estimado', color: '#111827' },
   { ticker: 'AMOD', name: 'AMOD', category: 'technology', tier: 'crecimiento', currentPrice: 0.0813, changeAbs: 0.02, changePct: 40.90, dividendYieldPct: 0, dividendFrequency: 'No estimado', color: '#111827' },
   { ticker: 'OMI', name: 'OMI', category: 'pharma', tier: 'crecimiento', currentPrice: 0.121, changeAbs: -0.45, changePct: -79.00, dividendYieldPct: 0, dividendFrequency: 'No estimado', color: '#111827' },
-  { ticker: 'NVDA', name: 'NVIDIA Corp.', category: 'ai', tier: 'crecimiento', currentPrice: 141.00, changeAbs: -0.22, changePct: -0.15, dividendYieldPct: 0.03, dividendFrequency: 'Trimestral', color: '#16a34a' },
+  { ticker: 'NVDA', name: 'NVIDIA Corp.', category: 'ai', categories: ['ai', 'technology'], tier: 'crecimiento', currentPrice: 141.00, changeAbs: -0.22, changePct: -0.15, dividendYieldPct: 0.03, dividendFrequency: 'Trimestral', color: '#16a34a' },
   { ticker: 'SOXL', name: 'Direxion Daily Semiconductor Bull 3X', category: 'technology', tier: 'crecimiento', currentPrice: 43.04, changeAbs: -2.22, changePct: -4.90, dividendYieldPct: 0.70, dividendFrequency: 'Variable', color: '#2563eb' },
   { ticker: 'SOXS', name: 'Direxion Daily Semiconductor Bear 3X', category: 'technology', tier: 'crecimiento', currentPrice: 34.10, changeAbs: 1.63, changePct: 5.02, dividendYieldPct: 0.50, dividendFrequency: 'Variable', color: '#0284c7' },
   { ticker: 'MU', name: 'Micron Technology Inc.', category: 'technology', tier: 'crecimiento', currentPrice: 794.94, changeAbs: -11.42, changePct: -1.41, dividendYieldPct: 0.45, dividendFrequency: 'Trimestral', color: '#1d4ed8' },
-  { ticker: 'MSFT', name: 'Microsoft Corp.', category: 'technology', tier: 'inversionistas', currentPrice: 510.20, changeAbs: 2.40, changePct: 0.47, dividendYieldPct: 0.70, dividendFrequency: 'Trimestral', color: '#2563eb' },
+  { ticker: 'MSFT', name: 'Microsoft Corp.', category: 'technology', categories: ['ai', 'technology'], tier: 'inversionistas', currentPrice: 510.20, changeAbs: 2.40, changePct: 0.47, dividendYieldPct: 0.70, dividendFrequency: 'Trimestral', color: '#2563eb' },
 ];
 
 const THEMATIC_PORTFOLIOS = [

@@ -236,10 +236,22 @@ function renderBrowse(filterText = '') {
   if (!ul || typeof getAllQuotes !== 'function') return;
 
   const q = filterText.trim().toUpperCase();
+  const category = MARKET_CATEGORIES.find((item) => item.id === activeCategory);
+  const categoryHeading = document.getElementById('selected-category-heading');
+  const categoryTitle = categoryHeading?.querySelector('h3');
+  const trendToggle = document.querySelector('.pill-toggle');
+  if (categoryHeading) categoryHeading.hidden = activeCategory === 'all';
+  if (categoryTitle && category) categoryTitle.textContent = `${category.icon} ${category.label} · Todos los activos`;
+  if (trendToggle) trendToggle.hidden = activeCategory !== 'all';
+
   const items = getAllQuotes()
-    .filter((item) => activeCategory === 'all' || item.category === activeCategory)
+    .filter((item) => {
+      const primaryCategories = Array.isArray(item.category) ? item.category : [item.category];
+      const categories = new Set([...primaryCategories, ...(Array.isArray(item.categories) ? item.categories : [])]);
+      return activeCategory === 'all' || categories.has(activeCategory);
+    })
     .filter((item) => !q || item.ticker.includes(q) || item.name.toUpperCase().includes(q))
-    .filter((item) => q || addingWatchlistAsset || (activeTrend === 'winners' ? item.changePct >= 0 : item.changePct < 0));
+    .filter((item) => activeCategory !== 'all' || q || addingWatchlistAsset || (activeTrend === 'winners' ? item.changePct >= 0 : item.changePct < 0));
 
   ul.innerHTML = items.length
     ? items
