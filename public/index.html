@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="./icons/icon.png" />
   <link rel="apple-touch-icon" href="./icons/icon.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./src/styles/main.css?v=18" />
+  <link rel="stylesheet" href="./src/styles/main.css?v=19" />
 </head>
 <body>
   <div id="splash-screen" class="splash-screen" aria-label="Cargando SimETF">
@@ -262,7 +262,10 @@
                 <h2>Great investor portfolios</h2>
                 <p class="muted">Explore model portfolios inspired by world-renowned investment philosophies.</p>
               </div>
-              <button type="button" class="btn-primary" data-jump="view-search" data-open-portfolio-tab="portfolios">Discover portfolios</button>
+              <div class="investor-spotlight-actions">
+                <button type="button" class="btn-primary" data-jump="view-search" data-open-portfolio-tab="portfolios">Discover portfolios</button>
+                <button type="button" class="btn-secondary portfolio-tour-start" data-start-portfolio-tour>Recorrer esta pantalla</button>
+              </div>
             </article>
 
             <div id="investor-portfolio-grid" class="investor-portfolio-grid"></div>
@@ -427,7 +430,7 @@
         <!-- COLUMNA DERECHA: WATCHLISTS -->
         <aside class="right-rail">
           <div class="card watchlist-card">
-            <div class="watchlist-header">
+            <div class="watchlist-header" id="watchlist-tour-target">
               <h3>Watchlists</h3>
               <div class="watchlist-tools">
                 <button type="button" class="btn-mini" id="btn-refresh-prices" aria-label="Actualizar cotizaciones" title="Actualizar cotizaciones">↻</button>
@@ -548,10 +551,25 @@
     </div>
   </dialog>
 
+  <aside id="portfolio-tour-popover" class="portfolio-tour-popover" role="dialog" aria-live="polite" aria-labelledby="portfolio-tour-title" aria-describedby="portfolio-tour-copy" hidden>
+    <div class="portfolio-tour-topline">
+      <span id="portfolio-tour-step" class="muted">Paso 1 de 8</span>
+      <button type="button" class="portfolio-tour-close" data-close-portfolio-tour aria-label="Cerrar recorrido">×</button>
+    </div>
+    <div class="portfolio-tour-progress" aria-hidden="true"><span id="portfolio-tour-progress-fill"></span></div>
+    <h3 id="portfolio-tour-title">Tu Portafolio</h3>
+    <p id="portfolio-tour-copy"></p>
+    <div class="portfolio-tour-actions">
+      <button type="button" class="btn-secondary" data-portfolio-tour-prev>Anterior</button>
+      <button type="button" class="btn-primary" data-portfolio-tour-next>Siguiente</button>
+      <button type="button" class="btn-link" data-close-portfolio-tour>Cerrar</button>
+    </div>
+  </aside>
+
   <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./src/js/marketMock.js?v=18"></script>
-  <script src="./src/js/db.js?v=18"></script>
-  <script src="./src/js/app.js?v=18"></script>
+  <script src="./src/js/marketMock.js?v=19"></script>
+  <script src="./src/js/db.js?v=19"></script>
+  <script src="./src/js/app.js?v=19"></script>
 </body>
 </html>

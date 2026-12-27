@@ -1461,3 +1461,172 @@ document.querySelectorAll('[data-open-tutorial]').forEach((button) => {
   document.getElementById('btn-tutorial-close')?.addEventListener('click', () => closeTutorial(true));
 
   openTutorial(false);
+
+const PORTFOLIO_TOUR_STEPS = [
+  {
+    target: '.side-nav button[data-target="view-portfolio"]',
+    title: 'Menú lateral · Portafolio',
+    copy: 'Estás en la sección donde controlas el valor total de tu inversión y revisas tus estrategias.',
+  },
+  {
+    target: '.investor-spotlight',
+    title: 'Portafolios modelo',
+    copy: 'Explora portafolios inspirados en grandes inversionistas con el botón Discover portfolios.',
+  },
+  {
+    target: '#investor-portfolio-grid',
+    title: 'Tarjetas de estrategias',
+    copy: 'Toca Empezar aquí, Berkshire / Valor, Three-Fund de Bogle o All-Weather Adaptado para simular una inversión distribuida según sus porcentajes.',
+  },
+  {
+    target: '#portfolio-total',
+    title: 'Resumen de rendimiento',
+    copy: 'Valor actual estima tus acciones al precio vigente de Finnhub; Costo invertido usa el precio de compra. Ganancia/Pérdida compara ambos valores en USD y porcentaje.',
+  },
+  {
+    target: '.segmented[aria-label="Vista del portafolio"]',
+    title: 'Portfolio o Assets',
+    copy: 'Portfolio destaca el peso porcentual de cada activo; Assets muestra el detalle de acciones y precios.',
+  },
+  {
+    target: '.portfolio-layout',
+    title: 'Diversificación y posiciones',
+    copy: 'La dona muestra cómo se reparte el valor entre activos y la lista resume cada posición y su rendimiento.',
+  },
+  {
+    target: '.dividend-projection',
+    title: 'Proyección de dividendos',
+    copy: 'Es una estimación educativa de ingresos anuales y sus equivalentes mensuales, basada en los rendimientos de dividendos estimados.',
+  },
+  {
+    target: '#watchlist-tour-target',
+    title: 'Watchlists',
+    copy: 'Sigue precios de referencia en esta columna mientras revisas tu portafolio.',
+  },
+];
+
+let portfolioTourStep = 0;
+let portfolioTourTarget = null;
+let portfolioTourLauncher = null;
+
+function updatePortfolioTourPopoverPosition() {
+  const popover = document.getElementById('portfolio-tour-popover');
+  if (!popover || popover.hidden || !portfolioTourTarget?.isConnected) return;
+
+  const targetRect = portfolioTourTarget.getBoundingClientRect();
+  const popoverRect = popover.getBoundingClientRect();
+  const gap = 14;
+  const margin = 12;
+  const viewportWidth = document.documentElement.clientWidth;
+  const viewportHeight = window.innerHeight;
+  const centeredLeft = Math.min(
+    Math.max(margin, targetRect.left + (targetRect.width - popoverRect.width) / 2),
+    viewportWidth - popoverRect.width - margin,
+  );
+  const aboveSpace = targetRect.top - margin - gap;
+  const belowSpace = viewportHeight - targetRect.bottom - margin - gap;
+
+  if (aboveSpace >= popoverRect.height || belowSpace >= popoverRect.height) {
+    const placeAbove = aboveSpace >= popoverRect.height && (aboveSpace >= belowSpace || belowSpace < popoverRect.height);
+    popover.style.left = `${centeredLeft}px`;
+    popover.style.top = `${placeAbove ? targetRect.top - popoverRect.height - gap : targetRect.bottom + gap}px`;
+    popover.dataset.placement = placeAbove ? 'top' : 'bottom';
+    return;
+  }
+
+  if (window.matchMedia('(min-width: 760px)').matches) {
+    const rightSpace = viewportWidth - targetRect.right - margin - gap;
+    const leftSpace = targetRect.left - margin - gap;
+    if (rightSpace >= popoverRect.width || leftSpace >= popoverRect.width) {
+      const placeRight = rightSpace >= popoverRect.width && rightSpace >= leftSpace;
+      popover.style.left = `${placeRight ? targetRect.right + gap : targetRect.left - popoverRect.width - gap}px`;
+      popover.style.top = `${Math.min(Math.max(margin, targetRect.top + (targetRect.height - popoverRect.height) / 2), viewportHeight - popoverRect.height - margin)}px`;
+      popover.dataset.placement = placeRight ? 'right' : 'left';
+      return;
+    }
+  }
+
+  // On compact screens, move the target below the card so the two never overlap.
+  const targetTopAfterScroll = popoverRect.height + gap + margin;
+  const scrollDelta = targetRect.top - targetTopAfterScroll;
+  if (Math.abs(scrollDelta) > 2 && document.documentElement.scrollHeight > viewportHeight) {
+    window.scrollBy({ top: scrollDelta, behavior: 'smooth' });
+  }
+  popover.style.left = `${centeredLeft}px`;
+  popover.style.top = `${margin}px`;
+  popover.dataset.placement = 'top';
+}
+
+function renderPortfolioTourStep() {
+  const step = PORTFOLIO_TOUR_STEPS[portfolioTourStep];
+  const popover = document.getElementById('portfolio-tour-popover');
+  if (!step || !popover) return;
+
+  document.querySelectorAll('.view').forEach((view) => view.classList.toggle('active', view.id === 'view-portfolio'));
+  document.querySelectorAll('.side-nav button').forEach((button) => {
+    const selected = button.dataset.target === 'view-portfolio';
+    button.classList.toggle('active', selected);
+    if (selected) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+
+  portfolioTourTarget?.classList.remove('portfolio-tour-target');
+  portfolioTourTarget = document.querySelector(step.target);
+  if (!portfolioTourTarget) return;
+  portfolioTourTarget.classList.add('portfolio-tour-target');
+  portfolioTourTarget.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+
+  document.getElementById('portfolio-tour-step').textContent = `Paso ${portfolioTourStep + 1} de ${PORTFOLIO_TOUR_STEPS.length}`;
+  document.getElementById('portfolio-tour-title').textContent = step.title;
+  document.getElementById('portfolio-tour-copy').textContent = step.copy;
+  document.getElementById('portfolio-tour-progress-fill').style.width = `${((portfolioTourStep + 1) / PORTFOLIO_TOUR_STEPS.length) * 100}%`;
+  const previous = popover.querySelector('[data-portfolio-tour-prev]');
+  const next = popover.querySelector('[data-portfolio-tour-next]');
+  previous.disabled = portfolioTourStep === 0;
+  next.textContent = portfolioTourStep === PORTFOLIO_TOUR_STEPS.length - 1 ? 'Finalizar' : 'Siguiente';
+  popover.hidden = false;
+  next.focus({ preventScroll: true });
+  requestAnimationFrame(updatePortfolioTourPopoverPosition);
+  window.setTimeout(updatePortfolioTourPopoverPosition, 380);
+}
+
+function startPortfolioTour(event) {
+  portfolioTourLauncher = event?.currentTarget || document.querySelector('[data-start-portfolio-tour]');
+  activarVista('view-portfolio');
+  portfolioTourStep = 0;
+  renderPortfolioTourStep();
+}
+
+function closePortfolioTour() {
+  const popover = document.getElementById('portfolio-tour-popover');
+  popover.hidden = true;
+  popover.style.removeProperty('top');
+  popover.style.removeProperty('left');
+  delete popover.dataset.placement;
+  portfolioTourTarget?.classList.remove('portfolio-tour-target');
+  portfolioTourTarget = null;
+  portfolioTourLauncher?.focus({ preventScroll: true });
+  portfolioTourLauncher = null;
+}
+
+document.querySelector('[data-start-portfolio-tour]')?.addEventListener('click', (event) => startPortfolioTour(event));
+document.querySelector('[data-portfolio-tour-prev]')?.addEventListener('click', () => {
+  if (portfolioTourStep > 0) {
+    portfolioTourStep -= 1;
+    renderPortfolioTourStep();
+  }
+});
+document.querySelector('[data-portfolio-tour-next]')?.addEventListener('click', () => {
+  if (portfolioTourStep < PORTFOLIO_TOUR_STEPS.length - 1) {
+    portfolioTourStep += 1;
+    renderPortfolioTourStep();
+  } else {
+    closePortfolioTour();
+  }
+});
+document.querySelectorAll('[data-close-portfolio-tour]').forEach((button) => button.addEventListener('click', closePortfolioTour));
+window.addEventListener('resize', updatePortfolioTourPopoverPosition);
+window.addEventListener('scroll', updatePortfolioTourPopoverPosition, { passive: true });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !document.getElementById('portfolio-tour-popover')?.hidden) closePortfolioTour();
+});
