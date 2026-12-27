@@ -560,19 +560,39 @@ function renderHistorial() {
 }
 
 function buildPositions(ordenes = []) {
-  return ordenes.reduce((acc, o) => {
-    const ticker = o.etf;
-    const direction = o.tipo === 'venta_simulada' ? -1 : 1;
-    const monto = Number(o.monto || 0) * direction;
-    const quote = typeof getMarketQuote === 'function' ? getMarketQuote(ticker) : { currentPrice: 100 };
-    const shares = Number(o.shares ?? Math.abs(monto) / quote.currentPrice) * direction;
+  const positions = ordenes.reduce((acc, order) => {
+    const ticker = order.etf;
+    const quote = typeof getMarketQuote === 'function' ? getMarketQuote(ticker) : { currentPrice: 0 };
+    const marketPrice = Number(quote?.currentPrice || 0);
+    const orderShares = Math.abs(Number(order.shares || 0)) || (marketPrice > 0 ? Math.abs(Number(order.monto || 0)) / marketPrice : 0);
+    const executionPrice = Number(order.precioUnitario) || marketPrice;
+    if (!ticker || !Number.isFinite(orderShares) || orderShares <= 0) return acc;
 
-    if (!acc[ticker]) acc[ticker] = { ticker, amount: 0, shares: 0, price: quote.currentPrice };
-    acc[ticker].amount += monto;
-    acc[ticker].shares += shares;
-    acc[ticker].price = quote.currentPrice;
+    if (!acc[ticker]) {
+      acc[ticker] = { ticker, shares: 0, costBasis: 0, price: marketPrice };
+    }
+    const position = acc[ticker];
+    position.price = marketPrice;
+
+    if (order.tipo === 'venta_simulada') {
+      const sharesSold = Math.min(orderShares, Math.max(0, position.shares));
+      const averageCost = position.shares > 0 ? position.costBasis / position.shares : 0;
+      position.shares -= sharesSold;
+      position.costBasis = Math.max(0, position.costBasis - averageCost * sharesSold);
+    } else {
+      position.shares += orderShares;
+      position.costBasis += orderShares * executionPrice;
+    }
     return acc;
   }, {});
+
+  Object.values(positions).forEach((position) => {
+    position.amount = position.shares * position.price;
+    position.averageCost = position.shares > 0 ? position.costBasis / position.shares : 0;
+    position.gainLoss = position.amount - position.costBasis;
+    position.gainLossPct = position.costBasis > 0 ? (position.gainLoss / position.costBasis) * 100 : 0;
+  });
+  return positions;
 }
 
 function drawDonutChart(entries, total) {
@@ -613,14 +633,20 @@ function renderPortafolio(ordenes = cachedOrders) {
   const totalEl = document.getElementById('portfolio-total');
   if (!ul) return;
 
-  const entries = Object.values(buildPositions(ordenes));
-  const total = entries.reduce((sum, p) => sum + p.amount, 0);
+  const entries = Object.values(buildPositions(ordenes)).filter((position) => position.shares > 1e-8);
+  const total = entries.reduce((sum, position) => sum + position.amount, 0);
+  const totalCost = entries.reduce((sum, position) => sum + position.costBasis, 0);
+  const totalGainLoss = total - totalCost;
+  const totalGainLossPct = totalCost > 0 ? (totalGainLoss / totalCost) * 100 : 0;
+  const totalGainClass = totalGainLoss >= 0 ? 'pct-up' : 'pct-down';
+  const signedTotalGain = `${totalGainLoss >= 0 ? '+' : ''}${formatUsd(totalGainLoss)}`;
 
   if (totalEl) {
-    totalEl.textContent = `Total simulado: $${total.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })} USD`;
+    totalEl.innerHTML = `
+      <span class="portfolio-total-metric"><small>Valor actual</small><strong>${formatUsd(total)} USD</strong></span>
+      <span class="portfolio-total-metric"><small>Costo invertido</small><strong>${formatUsd(totalCost)} USD</strong></span>
+      <span class="portfolio-total-metric"><small>Ganancia/Pérdida</small><strong class="${totalGainClass}">${signedTotalGain} (${totalGainLoss >= 0 ? '+' : ''}${totalGainLossPct.toFixed(2)}%)</strong></span>
+    `;
   }
 
   drawDonutChart(entries.map((p) => [p.ticker, p]), total);
@@ -634,10 +660,21 @@ function renderPortafolio(ordenes = cachedOrders) {
   ul.innerHTML = entries
     .map((p) => {
       const weight = total > 0 ? ((p.amount / total) * 100).toFixed(1) : '0.0';
-      if (portfolioTab === 'assets') {
-        return `<li><div><strong>${p.ticker}</strong> <span class="muted">${p.shares.toFixed(4)} acc. @ $${p.price.toFixed(2)}</span></div><span>$${p.amount.toFixed(2)} USD</span></li>`;
-      }
-      return `<li><div><strong>${p.ticker}</strong> <span class="muted">Peso ${weight}%</span></div><span>$${p.amount.toFixed(2)} USD</span></li>`;
+      const gainClass = p.gainLoss >= 0 ? 'pct-up' : 'pct-down';
+      const signedGain = `${p.gainLoss >= 0 ? '+' : ''}${formatUsd(p.gainLoss)}`;
+      const detail = portfolioTab === 'assets'
+        ? `${p.shares.toFixed(6)} acciones · costo prom. ${formatUsd(p.averageCost)} · precio actual ${formatUsd(p.price)}`
+        : `${p.shares.toFixed(6)} acciones · peso ${weight}%`;
+      return `
+        <li class="portfolio-position-row">
+          <div class="portfolio-position-heading"><strong>${escapeHtml(p.ticker)}</strong><span class="muted">${detail}</span></div>
+          <div class="portfolio-position-metrics">
+            <span>Valor actual<strong>${formatUsd(p.amount)} USD</strong></span>
+            <span>Costo invertido<strong>${formatUsd(p.costBasis)} USD</strong></span>
+          </div>
+          <div class="portfolio-position-gain ${gainClass}"><span>Ganancia/Pérdida</span><strong>${signedGain} (${p.gainLoss >= 0 ? '+' : ''}${p.gainLossPct.toFixed(2)}%)</strong></div>
+        </li>
+      `;
     })
     .join('');
 }
@@ -1291,29 +1328,46 @@ let tutorialStep = 0;
 
 const TUTORIAL_STEPS = [
   {
-    icon: '💳',
-    title: 'Revisa Tarjeta',
-    copy: 'Tus fondos privados viven separados del Poder de compra. Las tarjetas privadas permanecen ocultas por defecto.'
+    target: 'view-home',
+    icon: '⌂',
+    title: 'Inicio',
+    copy: 'Consulta el resumen de tu cuenta, el Poder de compra disponible y accesos rápidos para depositar, retirar o empezar a invertir.'
   },
   {
-    icon: '⇩',
-    title: 'Haz un Depósito simulado',
-    copy: 'Observa cómo la tarifa Hapi 2026 se descuenta antes de confirmar el monto neto que llega al poder de compra.'
+    target: 'view-search',
+    icon: '⌕',
+    title: 'Buscar',
+    copy: 'Explora ETFs y acciones por categoría, revisa tendencias del mercado y descubre portafolios modelo para simular.'
   },
   {
-    icon: '🔎',
-    title: 'Explora Buscar y Watchlist',
-    copy: 'Las cotizaciones provienen de Finnhub y pueden variar frente a Hapi por cierre, feriados o después del horario regular.'
+    target: 'view-portfolio',
+    icon: '◔',
+    title: 'Portafolio',
+    copy: 'Revisa distribución y posiciones abiertas, la ganancia o pérdida en vivo contra el precio actual y la proyección educativa de dividendos.'
   },
   {
-    icon: '📈',
-    title: 'Prueba Órdenes o Portafolios modelo',
-    copy: 'Ejecuta una compra simulada con montos pequeños. Puedes empezar con una estrategia indexada o un portafolio temático.'
+    target: 'view-orden',
+    icon: '↗',
+    title: 'Órdenes',
+    copy: 'Simula compras y ventas con vista previa de comisiones Hapi, acciones o USD estimados a recibir y el poder de compra restante.'
   },
   {
-    icon: '🧭',
-    title: 'Revisa Portafolio e Historial',
-    copy: 'Analiza la distribución, la proyección estimada de dividendos y los movimientos con una vista limpia y auditable.'
+    target: 'view-tarjeta',
+    icon: '▣',
+    title: 'Tarjeta',
+    copy: 'Administra tu bóveda de tarjetas privadas simuladas. Sus saldos se ocultan por defecto y son distintos del Poder de compra.'
+  },
+  {
+    target: 'view-history',
+    icon: '◷',
+    title: 'Historial',
+    copy: 'Consulta el registro de compras, ventas y transferencias, con detalle de tarifas, referencias y estado de cada movimiento.'
+  },
+  {
+    target: 'view-more',
+    icon: '⋯',
+    title: 'Más',
+    copy: 'Encuentra ajustes de práctica y alertas. Desde aquí también puedes repetir este recorrido cuando lo necesites.'
   }
 ];
 
@@ -1328,6 +1382,15 @@ function markTutorialDone() {
 function renderTutorialStep() {
   const step = TUTORIAL_STEPS[tutorialStep];
   if (!step) return;
+
+  activarVista(step.target);
+  document.querySelectorAll('.side-nav button').forEach((button) => {
+    const isTourTarget = button.dataset.target === step.target;
+    button.classList.toggle('tour-target', isTourTarget);
+    if (isTourTarget) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  });
+  document.querySelector(`.side-nav button[data-target="${step.target}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
 
   const icon = document.getElementById('tutorial-step-icon');
   const title = document.getElementById('tutorial-step-title');
@@ -1359,10 +1422,20 @@ function openTutorial(force = false) {
   if (dialog && typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
 }
 
+function clearTutorialTarget() {
+  document.querySelectorAll('.side-nav button.tour-target').forEach((button) => {
+    button.classList.remove('tour-target');
+    button.removeAttribute('aria-current');
+  });
+}
+
 function closeTutorial(markDone = true) {
   if (markDone) markTutorialDone();
+  clearTutorialTarget();
   document.getElementById('modal-tutorial')?.close();
 }
+
+document.getElementById('modal-tutorial')?.addEventListener('close', clearTutorialTarget);
 
 document.querySelectorAll('[data-open-tutorial]').forEach((button) => {
     button.addEventListener('click', () => openTutorial(true));
